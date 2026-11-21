@@ -1,0 +1,76 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import helmet from 'helmet';
+import { SystemClock } from './domain/clock.js';
+import { createErrorHandler, notFoundHandler } from './http/middleware/errors.js';
+import { requestId } from './http/middleware/requestId.js';
+import { sameOrigin } from './http/middleware/sameOrigin.js';
+import { authenticate } from './http/middleware/session.js';
+import { createAdminRouter } from './http/routes/admin.js';
+import { createAuthRouter } from './http/routes/auth.js';
+import { createEventsRouter } from './http/routes/events.js';
+import { createHealthRouter } from './http/routes/health.js';
+import { createHistoryRouter } from './http/routes/history.js';
+import { createReservationsRouter } from './http/routes/reservations.js';
+import { createServices } from './services/index.js';
+
+/**
+ * Express application factory. It never calls `listen`, so tests can drive it
+ * with supertest and inject their own dependencies.
+ *
+ * @param {object} deps
+ * @param {ReturnType<import('./config/index.js').loadConfig>} deps.config
+ * @param {import('sequelize').Sequelize} deps.sequelize
+ * @param {{ now(): Date }} [deps.clock] Time source (default: system clock).
+ * @param {ReturnType<typeof createServices>} [deps.services] Pass them to share them, for
+ *   example with the sweeper.
+ * @param {{ error: (...args: unknown[]) => void }} [deps.logger]
+ * @param {string} [deps.clientDistDir] Built SPA to serve in production mode.
+ * @returns {import('express').Express}
+ */
+export function createApp({
+  config,
+  sequelize,
+  clock = new SystemClock(),
+  services = createServices({ sequelize, clock, config }),
+  logger = console,
+  clientDistDir,
+}) {
+  const { auditTrail, auth, checkIns, events, reservations, sales, users } = services;
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use(requestId);
+  app.use(helmet());
+  app.use(express.json({ limit: '100kb' }));
+
+  app.use('/api/v1', createHealthRouter({ sequelize, clock }));
+
+  // Answers below depend on who is asking, so browsers must not store them.
+  app.use('/api/v1', sameOrigin, authenticate(auth), (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api/v1/auth', createAuthRouter({ auth, config }));
+  app.use('/api/v1', createEventsRouter({ events, sales, checkIns, config }));
+  app.use('/api/v1', createReservationsRouter({ reservations, config }));
+  app.use('/api/v1', createHistoryRouter({ auditTrail }));
+  app.use('/api/v1/admin', createAdminRouter({ users, auditTrail }));
+
+  // Unknown API routes get the JSON envelope, never the SPA page.
+  app.use('/api', notFoundHandler);
+
+  if (clientDistDir && fs.existsSync(clientDistDir)) {
+    app.use(express.static(clientDistDir));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET') return next();
+      return res.sendFile(path.join(clientDistDir, 'index.html'));
+    });
+  }
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+
+  return app;
+}

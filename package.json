@@ -1,0 +1,38 @@
+{
+  "name": "f1webbers-ticketing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Event Ticketing and Reservations (Web Technologies project)",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "db:migrate": "npm run migrate -w server",
+    "db:migrate:test": "npm run migrate:test -w server",
+    "db:seed": "npm run seed -w server",
+    "admin:grant": "npm run admin:grant -w server --",
+    "test": "npm run test -w shared && npm run test -w client && npm run test -w server",
+    "test:unit": "npm run test -w shared && npm run test -w client && npm run test:unit -w server",
+    "test:integration": "npm run test:integration -w server",
+    "test:concurrency": "npm run test:concurrency -w server",
+    "test:audit": "npm run test:audit -w server",
+    "coverage": "npm run coverage -w server",
+    "load": "npm run build && node --env-file-if-exists=.env load/run.js",
+    "load:seed": "node --env-file-if-exists=.env load/seed.js"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
