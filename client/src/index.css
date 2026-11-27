@@ -1,0 +1,156 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/archivo/wdth.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Design tokens. Meaning and usage rules are in DESIGN.md. */
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: oklch(0.975 0.003 230);
+  --foreground: oklch(0.22 0.018 245);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.45 0.108 156);
+  --primary-foreground: oklch(0.99 0.005 156);
+  --secondary: oklch(0.93 0.006 230);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.945 0.005 230);
+  --muted-foreground: oklch(0.47 0.018 240);
+  --accent: oklch(0.93 0.02 160);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.52 0.19 27);
+  --border: oklch(0.885 0.007 230);
+  --input: oklch(0.62 0.014 235);
+  --ring: var(--primary);
+
+  --seat-free: oklch(0.55 0.13 156);
+  --seat-held: oklch(0.64 0.135 72);
+  --seat-selected: oklch(0.5 0.23 305);
+  --seat-taken: oklch(0.78 0.008 235);
+
+  /* The ticket and the panel behind it look the same in both themes. */
+  --panel: oklch(0.32 0.072 158);
+  --panel-foreground: oklch(0.97 0.012 156);
+  --ticket: oklch(0.985 0.006 110);
+  --ticket-foreground: oklch(0.22 0.018 245);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.185 0.012 245);
+  --foreground: oklch(0.95 0.005 230);
+  --card: oklch(0.23 0.014 245);
+  --primary: oklch(0.79 0.155 156);
+  --primary-foreground: oklch(0.2 0.04 156);
+  --secondary: oklch(0.29 0.015 245);
+  --muted: oklch(0.26 0.014 245);
+  --muted-foreground: oklch(0.73 0.014 235);
+  --accent: oklch(0.31 0.03 165);
+  --destructive: oklch(0.72 0.17 25);
+  --border: oklch(0.32 0.015 245);
+  --input: oklch(0.53 0.016 240);
+
+  --seat-free: oklch(0.76 0.15 156);
+  --seat-held: oklch(0.83 0.155 87);
+  --seat-selected: oklch(0.7 0.19 305);
+  --seat-taken: oklch(0.42 0.012 240);
+
+  --panel: oklch(0.27 0.058 158);
+}
+
+@theme inline {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-seat-free: var(--seat-free);
+  --color-seat-held: var(--seat-held);
+  --color-seat-selected: var(--seat-selected);
+  --color-seat-taken: var(--seat-taken);
+  --color-panel: var(--panel);
+  --color-panel-foreground: var(--panel-foreground);
+  --color-ticket: var(--ticket);
+  --color-ticket-foreground: var(--ticket-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Hand cursor on everything that can be clicked. Kept outside the layers so it
+   also wins over the `cursor-default` that shadcn puts on menu items. */
+:is(
+    button,
+    summary,
+    [type='submit'],
+    [type='button'],
+    [type='reset'],
+    [role='button'],
+    [role^='menuitem'],
+    [role='option'],
+    [role='tab'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio']
+  ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+  cursor: pointer;
+}
+
+/* Headings: the wide cut of the same font. */
+@utility font-display {
+  font-stretch: 125%;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+/* A ticket: two half-round notches where the stub tears off, `--tear` from the
+   bottom. Put a dashed line at the same height. */
+@utility ticket-shape {
+  --notch: 0.7rem;
+  mask:
+    radial-gradient(circle var(--notch) at 0 calc(100% - var(--tear)), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% calc(100% - var(--tear)), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
