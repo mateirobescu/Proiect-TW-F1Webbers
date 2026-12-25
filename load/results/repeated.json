@@ -1,0 +1,235 @@
+{
+  "environment": {
+    "date": "2026-12-27T15:03:05.525Z",
+    "machine": "Apple M1 Pro, 8 cores, 16 GB",
+    "system": "Darwin 25.3.0",
+    "loadAverageBefore": 18.75390625,
+    "node": "v26.7.0",
+    "poolMax": 10,
+    "postgres": "17.12"
+  },
+  "mode": "clients",
+  "seconds": 12,
+  "mix": {
+    "browse": 70,
+    "detail": 15,
+    "hold": 10,
+    "confirm": 4,
+    "cancel": 1
+  },
+  "results": [
+    {
+      "level": 50,
+      "actionsPerSecond": 285.66359160125023,
+      "requestsPerSecond": 327.7259975976456,
+      "errorShare": 0,
+      "statuses": {
+        "200": 3116,
+        "201": 355,
+        "409": 13
+      },
+      "actions": {
+        "browse": {
+          "count": 2439,
+          "p50": 105.5477090000004,
+          "p95": 283.1124580000014,
+          "p99": 370.44791599999917,
+          "refused": 0,
+          "errors": 0
+        },
+        "detail": {
+          "count": 513,
+          "p50": 186.82404099999985,
+          "p95": 318.97941700000047,
+          "p99": 439.0347499999998,
+          "refused": 0,
+          "errors": 0
+        },
+        "hold": {
+          "count": 368,
+          "p50": 305.8440420000006,
+          "p95": 489.0488750000004,
+          "p99": 659.2710839999991,
+          "refused": 13,
+          "errors": 0
+        },
+        "confirm": {
+          "count": 121,
+          "p50": 397.49158400000124,
+          "p95": 584.3724579999998,
+          "p99": 806.3020839999999,
+          "refused": 0,
+          "errors": 0
+        },
+        "cancel": {
+          "count": 43,
+          "p50": 417.0008339999986,
+          "p95": 557.7230419999996,
+          "p99": 955.1317499999996,
+          "refused": 0,
+          "errors": 0
+        }
+      },
+      "api": {
+        "cpuPercent": 39.29151015436029,
+        "loopBusyPercent": 42.53699085923598,
+        "loopDelayP99Ms": 15.548415,
+        "rssMb": 143.828125
+      },
+      "database": {
+        "cpuPercent": 172.86851072685494,
+        "memoryMb": 175.1328125
+      },
+      "connections": {
+        "open": 10.03921568627451,
+        "active": 5.862745098039215,
+        "inTransaction": 1.0196078431372548,
+        "waitingForLock": 0
+      },
+      "generatorBusyPercent": 9.99007688229829,
+      "brokenInvariants": []
+    },
+    {
+      "level": 50,
+      "actionsPerSecond": 234.50694050450284,
+      "requestsPerSecond": 268.50759993248835,
+      "errorShare": 0,
+      "statuses": {
+        "200": 2582,
+        "201": 290,
+        "409": 11
+      },
+      "actions": {
+        "browse": {
+          "count": 2028,
+          "p50": 130.86275000000023,
+          "p95": 338.9372919999987,
+          "p99": 450.72058399999514,
+          "refused": 0,
+          "errors": 0
+        },
+        "detail": {
+          "count": 418,
+          "p50": 230.28841599999942,
+          "p95": 377.8059580000008,
+          "p99": 419.11675000000105,
+          "refused": 0,
+          "errors": 0
+        },
+        "hold": {
+          "count": 301,
+          "p50": 371.7559579999979,
+          "p95": 540.8134170000048,
+          "p99": 687.9926250000062,
+          "refused": 11,
+          "errors": 0
+        },
+        "confirm": {
+          "count": 101,
+          "p50": 474.6730830000015,
+          "p95": 682.0420419999937,
+          "p99": 860.5941250000033,
+          "refused": 0,
+          "errors": 0
+        },
+        "cancel": {
+          "count": 35,
+          "p50": 527.3594169999997,
+          "p95": 841.7851250000022,
+          "p99": 969.346458,
+          "refused": 0,
+          "errors": 0
+        }
+      },
+      "api": {
+        "cpuPercent": 35.65989974220024,
+        "loopBusyPercent": 40.14627442204972,
+        "loopDelayP99Ms": 14.204927,
+        "rssMb": 141.75
+      },
+      "database": {
+        "cpuPercent": 167.87056103959733,
+        "memoryMb": 175.2734375
+      },
+      "connections": {
+        "open": 10.03921568627451,
+        "active": 6.196078431372549,
+        "inTransaction": 0.9019607843137255,
+        "waitingForLock": 0.058823529411764705
+      },
+      "generatorBusyPercent": 10.019067463378615,
+      "brokenInvariants": []
+    },
+    {
+      "level": 50,
+      "actionsPerSecond": 282.3343806024372,
+      "requestsPerSecond": 324.4281707977039,
+      "errorShare": 0,
+      "statuses": {
+        "200": 3064,
+        "201": 339,
+        "409": 11
+      },
+      "actions": {
+        "browse": {
+          "count": 2394,
+          "p50": 110.52241700000013,
+          "p95": 299.02158300000156,
+          "p99": 378.0294999999969,
+          "refused": 0,
+          "errors": 0
+        },
+        "detail": {
+          "count": 509,
+          "p50": 197.77737499999785,
+          "p95": 314.2216249999983,
+          "p99": 379.5799579999948,
+          "refused": 0,
+          "errors": 0
+        },
+        "hold": {
+          "count": 350,
+          "p50": 311.7893750000003,
+          "p95": 525.0552080000052,
+          "p99": 603.7380839999969,
+          "refused": 11,
+          "errors": 0
+        },
+        "confirm": {
+          "count": 119,
+          "p50": 422.1643750000003,
+          "p95": 616.1764999999941,
+          "p99": 690.3460839999971,
+          "refused": 0,
+          "errors": 0
+        },
+        "cancel": {
+          "count": 42,
+          "p50": 431.27466699999786,
+          "p95": 671.4979999999996,
+          "p99": 705.1337080000012,
+          "refused": 0,
+          "errors": 0
+        }
+      },
+      "api": {
+        "cpuPercent": 38.01538984943603,
+        "loopBusyPercent": 41.28791540762909,
+        "loopDelayP99Ms": 15.212543,
+        "rssMb": 144.203125
+      },
+      "database": {
+        "cpuPercent": 171.51878126816848,
+        "memoryMb": 174.984375
+      },
+      "connections": {
+        "open": 10.04,
+        "active": 6.4,
+        "inTransaction": 1,
+        "waitingForLock": 0
+      },
+      "generatorBusyPercent": 9.47657619415591,
+      "brokenInvariants": []
+    }
+  ]
+}

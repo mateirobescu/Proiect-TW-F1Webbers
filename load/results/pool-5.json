@@ -1,0 +1,93 @@
+{
+  "environment": {
+    "date": "2026-12-27T15:01:41.437Z",
+    "machine": "Apple M1 Pro, 8 cores, 16 GB",
+    "system": "Darwin 25.3.0",
+    "loadAverageBefore": 11.0517578125,
+    "node": "v26.7.0",
+    "poolMax": 5,
+    "postgres": "17.12"
+  },
+  "mode": "clients",
+  "seconds": 10,
+  "mix": {
+    "browse": 70,
+    "detail": 15,
+    "hold": 10,
+    "confirm": 4,
+    "cancel": 1
+  },
+  "results": [
+    {
+      "level": 50,
+      "actionsPerSecond": 207.1464912676309,
+      "requestsPerSecond": 236.34818899937142,
+      "errorShare": 0,
+      "statuses": {
+        "200": 1904,
+        "201": 209,
+        "409": 8
+      },
+      "actions": {
+        "browse": {
+          "count": 1508,
+          "p50": 127.53650000000016,
+          "p95": 393.3884170000001,
+          "p99": 964.9833750000016,
+          "refused": 0,
+          "errors": 0
+        },
+        "detail": {
+          "count": 299,
+          "p50": 249.3826250000002,
+          "p95": 1096.6038340000014,
+          "p99": 1514.932915999998,
+          "refused": 0,
+          "errors": 0
+        },
+        "hold": {
+          "count": 217,
+          "p50": 364.5827910000007,
+          "p95": 1434.962708000001,
+          "p99": 1686.7240000000002,
+          "refused": 8,
+          "errors": 0
+        },
+        "confirm": {
+          "count": 73,
+          "p50": 471.6046669999996,
+          "p95": 1710.7405419999996,
+          "p99": 2583.0192499999994,
+          "refused": 0,
+          "errors": 0
+        },
+        "cancel": {
+          "count": 24,
+          "p50": 539.4105419999996,
+          "p95": 741.7450000000008,
+          "p99": 2748.00375,
+          "refused": 0,
+          "errors": 0
+        }
+      },
+      "api": {
+        "cpuPercent": 30.96835161224037,
+        "loopBusyPercent": 36.95497639944767,
+        "loopDelayP99Ms": 20.676607,
+        "rssMb": 131.390625
+      },
+      "database": {
+        "cpuPercent": 160.50879187970793,
+        "memoryMb": 161.96484375
+      },
+      "connections": {
+        "open": 5,
+        "active": 3.1463414634146343,
+        "inTransaction": 0.5365853658536586,
+        "waitingForLock": 0
+      },
+      "generatorBusyPercent": 9.105507287617304,
+      "brokenInvariants": []
+    }
+  ]
+}
