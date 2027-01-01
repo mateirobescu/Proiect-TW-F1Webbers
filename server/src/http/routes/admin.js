@@ -1,4 +1,4 @@
-import { AUDIT_ACTIONS, AUDIT_OUTCOMES, ROLES, pageQueryFields, updateUserSchema } from '@f1/shared';
+import { AUDIT_ACTIONS, AUDIT_OUTCOMES, ROLES, pageQueryFields, updateSettingsSchema, updateUserSchema } from '@f1/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireRole } from '../middleware/session.js';
@@ -30,15 +30,16 @@ const auditQuery = z
   });
 
 /**
- * `/admin`: user administration (FR-M1) and the audit log, which can only be
+ * `/admin`: user administration (FR-M1), the settings of the site (FR-M4) and the audit log, which can only be
  * read (FR-U4, FR-U6). Every route requires ADMIN.
  *
  * @param {{
  *   users: ReturnType<import('../../services/users.js').createUserService>,
+ *   settings: ReturnType<import('../../services/settings.js').createSettingsService>,
  *   auditTrail: ReturnType<import('../../services/auditTrail.js').createAuditTrailService>,
  * }} deps
  */
-export function createAdminRouter({ users, auditTrail }) {
+export function createAdminRouter({ users, settings, auditTrail }) {
   const router = Router();
   router.use(requireRole('ADMIN'));
 
@@ -54,6 +55,11 @@ export function createAdminRouter({ users, auditTrail }) {
       res.json({ user: await users.update(ctx, req.valid.params.id, req.valid.body) });
     },
   );
+
+  router.patch('/settings', validate({ body: updateSettingsSchema }), async (req, res) => {
+    const ctx = { actor: req.user, requestId: req.id };
+    res.json({ settings: await settings.update(ctx, req.valid.body) });
+  });
 
   router.get('/audit-log', validate({ query: auditQuery }), async (req, res) => {
     res.json(await auditTrail.search(req.valid.query));

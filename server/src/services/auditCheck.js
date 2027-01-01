@@ -1,5 +1,5 @@
 import { QueryTypes, Transaction } from 'sequelize';
-import { replayEvent, replayReservation, replayUser } from '../domain/auditReplay.js';
+import { replayEvent, replayReservation, replaySettings, replayUser } from '../domain/auditReplay.js';
 import { seatKey } from '../domain/layout.js';
 
 const BATCH = 1000;
@@ -22,6 +22,7 @@ const STORED = {
                  e.starts_at AS "startsAt", (SELECT count(*)::int FROM seats s WHERE s.event_id = e.id) AS seats
             FROM events e`,
   user: 'SELECT u.id, u.role, u.is_active AS "isActive" FROM users u',
+  setting: 'SELECT s.id, s.registration_open AS "registrationOpen" FROM settings s',
 };
 
 /** Describes every difference between two flat objects, as `what` of `said`. */
@@ -64,13 +65,18 @@ function* compareUser(entries, stored) {
   yield* differences('', replayUser(entries), stored);
 }
 
-const COMPARE = { reservation: compareReservation, event: compareEvent, user: compareUser };
+function* compareSetting(entries, stored) {
+  yield* differences('', replaySettings(entries), stored);
+}
+
+const COMPARE = { reservation: compareReservation, event: compareEvent, user: compareUser, setting: compareSetting };
 
 /** All problems of one row, or why its entries cannot be replayed. */
 function problemsOf(kind, entries, stored) {
-  if (!entries) return ['it is not in the log'];
+  // Settings start with the site itself; everything else with an entry.
+  if (!entries && kind !== 'setting') return ['it is not in the log'];
   try {
-    return [...COMPARE[kind](entries, stored)];
+    return [...COMPARE[kind](entries ?? NOTHING, stored)];
   } catch (error) {
     return [`its entries do not follow from each other: ${error.message}`];
   }
@@ -78,7 +84,7 @@ function problemsOf(kind, entries, stored) {
 
 /**
  * Compares the whole audit log with the stored data: replays the entries of
- * every reservation, event and account, and looks at where that ends. It finds
+ * every reservation, event and account and of the settings, and looks at where that ends. It finds
  * changes that left no entry, and entries that were changed, removed or made up.
  * It cannot find a change that was made in both places (ADR 0002).
  *
@@ -87,8 +93,8 @@ function problemsOf(kind, entries, stored) {
  * @param {import('sequelize').Sequelize} sequelize
  * @param {{ transaction?: import('sequelize').Transaction }} [options] To look at changes that are not committed.
  * @returns {Promise<{
- *   checked: { entries: number, reservation: number, event: number, user: number },
- *   problems: Array<{ kind: 'reservation' | 'event' | 'user', id: string, problem: string }>,
+ *   checked: { entries: number, reservation: number, event: number, user: number, setting: number },
+ *   problems: Array<{ kind: 'reservation' | 'event' | 'user' | 'setting', id: string, problem: string }>,
  * }>}
  */
 export async function checkAudit(sequelize, { transaction } = {}) {

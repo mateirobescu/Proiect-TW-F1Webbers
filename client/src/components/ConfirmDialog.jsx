@@ -93,11 +93,18 @@ export default function ConfirmDialog({
   );
 }
 
-/** A button that opens the dialog. Other props go to the dialog. */
-export function ConfirmAction({ trigger, disabled, size, ...dialog }) {
+/** A button that opens the dialog and then calls `onOpen`. Other props go to the dialog. */
+export function ConfirmAction({ trigger, disabled, size, onOpen, ...dialog }) {
   const [open, setOpen] = useState(false);
   return (
-    <ConfirmDialog open={open} onOpenChange={setOpen} {...dialog}>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen?.();
+        setOpen(next);
+      }}
+      {...dialog}
+    >
       <AlertDialogTrigger asChild>
         <Button type="button" variant={dialog.destructive ? 'outline' : 'default'} size={size} disabled={disabled}>
           {trigger}

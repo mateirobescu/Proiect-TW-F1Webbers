@@ -17,7 +17,7 @@ const firstLetter = (text) => [...text][0]?.toUpperCase() ?? '';
 
 /** Header controls: log in and sign up for guests, the account menu for users. */
 export default function AccountMenu() {
-  const { user, loading, logout } = useAuth();
+  const { user, registrationOpen, loading, logout } = useAuth();
   const [failed, setFailed] = useState(false);
   if (loading) return null;
 
@@ -27,9 +27,11 @@ export default function AccountMenu() {
         <Button asChild variant="ghost" className="px-2.5 sm:px-4">
           <Link to="/login">Log in</Link>
         </Button>
-        <Button asChild className="px-3 sm:px-4">
-          <Link to="/register">Sign up</Link>
-        </Button>
+        {registrationOpen && (
+          <Button asChild className="px-3 sm:px-4">
+            <Link to="/register">Sign up</Link>
+          </Button>
+        )}
       </>
     );
   }

@@ -73,6 +73,10 @@ it('AUD-1: every action of FR-U1 writes exactly its entries, with who, what and 
   await step(admin, ['USER_DEACTIVATED'], () => patchUser(userId, { isActive: false }));
   await step(admin, ['USER_REACTIVATED'], () => patchUser(userId, { isActive: true }));
 
+  const setSignUp = (registrationOpen) => admin.agent.patch(`${API}/admin/settings`).send({ registrationOpen });
+  await step(admin, ['REGISTRATION_CLOSED'], () => setSignUp(false));
+  await step(admin, ['REGISTRATION_OPENED'], () => setSignUp(true));
+
   const events = organizer.agent;
   const create = () => events.post(`${API}/events`).send(newEvent());
   const draft = (await step(organizer, ['EVENT_CREATED'], create)).body.event;

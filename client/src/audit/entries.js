@@ -6,6 +6,8 @@ const ACTIONS = {
   USER_ROLE_CHANGED: ['Role changed', 'Role change'],
   USER_DEACTIVATED: ['Account deactivated', 'Deactivation'],
   USER_REACTIVATED: ['Account reactivated', 'Reactivation'],
+  REGISTRATION_CLOSED: ['Sign-up closed', 'Closing sign-up'],
+  REGISTRATION_OPENED: ['Sign-up opened', 'Opening sign-up'],
   EVENT_CREATED: ['Event created', 'New event'],
   EVENT_UPDATED: ['Event changed', 'Event change'],
   EVENT_PUBLISHED: ['Event published', 'Publishing'],

@@ -110,6 +110,7 @@ describe('the check finds data that changed without an entry', () => {
     ['an event that changed hands', `UPDATE events SET organizer_id = (SELECT id FROM users WHERE role = 'ADMIN') WHERE id = ${one('PUBLISHED', 'events')}`, /^event: organizerId is/],
     ['a removed seat', 'DELETE FROM seats WHERE id = (SELECT s.id FROM seats s WHERE NOT EXISTS (SELECT 1 FROM tickets t WHERE t.seat_id = s.id) LIMIT 1)', /^event: seats is/],
     ['a new admin', "UPDATE users SET role = 'ADMIN' WHERE email = 'buyer01@example.com'", /^user: role is ADMIN, but the log says ATTENDEE/],
+    ['sign-up that was closed', 'UPDATE settings SET registration_open = false', /^setting: registrationOpen is false, but the log says true/],
     ['a blocked account', "UPDATE users SET is_active = false WHERE email = 'buyer01@example.com'", /^user: isActive is false, but/],
   ])('%s', async (_name, sql, expected) => {
     expect(await findAfter(db, sql)).toContainEqual(expect.stringMatching(expected));
@@ -157,7 +158,7 @@ describe('the check finds a log that was tampered with', () => {
 /** Every action of FR-U1 once, through the services. Mirrors AUD-1. */
 async function doEverything() {
   const { clock, payments, services } = app;
-  const { auth, checkIns, events, reservations, users } = services;
+  const { auth, checkIns, events, reservations, settings, users } = services;
   const byEmail = (email) => db.models.User.findOne({ where: { email } });
   const register = async () => {
     const account = newAccount();
@@ -172,6 +173,8 @@ async function doEverything() {
   for (const change of [{ role: 'ORGANIZER' }, { isActive: false }, { isActive: true }]) {
     await users.update(admin, changed.actor.id, change);
   }
+
+  for (const registrationOpen of [false, true]) await settings.update(admin, { registrationOpen });
 
   await events.remove(organizer, (await events.create(organizer, newEvent())).id);
   const { id: eventId } = await events.create(organizer, newEvent());
@@ -212,6 +215,9 @@ describe('the check finds code that forgets to write an entry', () => {
     );
     return () => lost;
   }
+
+  // All other data is new in each test. There is only one row of settings, so give it a fresh start.
+  afterEach(() => exec(owner, "DELETE FROM audit_log WHERE target_type = 'setting'"));
 
   it('control: nothing is forgotten, nothing is found', async () => {
     const before = await problems();

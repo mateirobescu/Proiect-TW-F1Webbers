@@ -24,6 +24,7 @@ export default async function setup() {
     await sequelize.query(
       'TRUNCATE users, events, seats, reservations, tickets, payments, sessions RESTART IDENTITY CASCADE',
     );
+    await sequelize.query('UPDATE settings SET registration_open = true');
   } catch (error) {
     throw new Error(
       `Cannot prepare the test database (is it running? try \`npm run db:up\`): ${error.message}`,

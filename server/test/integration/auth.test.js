@@ -180,7 +180,7 @@ describe('login and sessions', () => {
   it('guests and made-up cookies are nobody', async () => {
     expect(await whoAmI(request(app))).toBeNull();
     const res = await request(app).get('/api/v1/auth/me').set('Cookie', 'sid=made-up');
-    expect(res.body).toEqual({ user: null });
+    expect(res.body).toEqual({ user: null, registrationOpen: true });
   });
 
   it('refuses a login posted from another site', async () => {

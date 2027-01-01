@@ -47,7 +47,7 @@ New accounts are attendees. To create the first admin, sign up in the app, then 
 ```bash
 npm run admin:grant -- you@example.com
 ```
-That admin can then change roles and deactivate accounts in the app: account menu → **Manage accounts** (`/admin/users`).
+That admin can then change roles and deactivate accounts in the app: account menu → **Manage accounts** (`/admin/users`). The same page closes sign-up for everybody, and opens it again.
 
 To try a reservation: open an event, pick seats (up to 20), press **Checkout**, then pay. Payments are simulated. A checkout lasts 5 minutes; set `HOLD_TTL_SECONDS` in `.env` to see one run out sooner.
 

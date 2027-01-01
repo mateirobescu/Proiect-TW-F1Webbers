@@ -79,9 +79,10 @@ Roles are enforced **server-side** on every endpoint (authentication + role chec
 - **FR-M1** Admins list/search users by name or email (paginated), change roles, and deactivate accounts.
 - **FR-M2** Admins and organizers (own events only) view reservations per event with status filters.
 - **FR-M3** Organizers see per-event sales: confirmed seats, held seats, available seats, revenue.
+- **FR-M4** An admin can close sign-up for the whole site and open it again. While it is closed, nobody can create an account; people who have one log in and buy as before. Refused sign-ups are not written to the audit log, or robots could fill it.
 
 ### 4.8 Audit trail (package AUD)
-- **FR-U1** The following actions each produce an audit entry **in the same database transaction** as the change: user registration/role change/deactivation; event create/publish/update/cancel; hold created; hold expired; reservation confirmed; reservation cancelled; ticket issued; ticket cancelled; ticket used at the entrance; payment requested/succeeded/failed/refunded.
+- **FR-U1** The following actions each produce an audit entry **in the same database transaction** as the change: user registration/role change/deactivation; sign-up closed/opened; event create/publish/update/cancel; hold created; hold expired; reservation confirmed; reservation cancelled; ticket issued; ticket cancelled; ticket used at the entrance; payment requested/succeeded/failed/refunded.
 - **FR-U2** Each entry stores: `id` (monotonic), `occurred_at`, `actor_type` + `actor_id` (user or `system`), `action`, `target_type` + `target_id`, `outcome` (`SUCCESS` / `REJECTED` / `FAILED`), `reason` (for rejections, e.g. `INSUFFICIENT_CAPACITY`), `request_id`, and a small JSON `details` payload (before/after status, quantity).
 - **FR-U3** Rejected critical attempts (e.g. confirm after expiry, unauthorized cancel) are audited with outcome `REJECTED`.
 - **FR-U4** The audit log is **append-only**: no API exists to edit or delete entries, and the application DB role has no `UPDATE`/`DELETE`/`TRUNCATE` privilege on it, so the database refuses such attempts.

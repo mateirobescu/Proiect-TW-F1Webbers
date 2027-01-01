@@ -101,17 +101,10 @@ export function replayEvent(entries) {
   return state;
 }
 
-/**
- * The same for an account.
- *
- * @param {ReplayEntry[]} entries
- * @returns {{ role: string | undefined, isActive: boolean }}
- */
-export function replayUser(entries) {
-  const state = { isActive: true };
+/** Applies every `{ before, after }` of successful entries to `state`, field by field. */
+function applyChanges(state, entries) {
   for (const { action, outcome, details } of entries) {
     if (outcome !== 'SUCCESS') continue;
-    if (action === 'USER_REGISTERED') state.role = details.role;
     for (const [field, before] of Object.entries(details.before ?? {})) {
       if (before !== state[field]) throw new Error(`${action} starts from ${before}, but it was ${state[field]}`);
       state[field] = details.after[field];
@@ -119,3 +112,22 @@ export function replayUser(entries) {
   }
   return state;
 }
+
+/**
+ * The same for an account.
+ *
+ * @param {ReplayEntry[]} entries
+ * @returns {{ role: string | undefined, isActive: boolean }}
+ */
+export function replayUser(entries) {
+  const registered = entries.find(({ action, outcome }) => action === 'USER_REGISTERED' && outcome === 'SUCCESS');
+  return applyChanges({ role: registered?.details.role, isActive: true }, entries);
+}
+
+/**
+ * The same for the settings of the site, which start with sign-up open.
+ *
+ * @param {ReplayEntry[]} entries
+ * @returns {{ registrationOpen: boolean }}
+ */
+export const replaySettings = (entries) => applyChanges({ registrationOpen: true }, entries);

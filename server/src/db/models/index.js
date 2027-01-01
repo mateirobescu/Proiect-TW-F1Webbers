@@ -98,5 +98,16 @@ export function initModels(sequelize) {
     { ...options, tableName: 'audit_log' },
   );
 
-  return { User, Session, Event, Seat, AuditEntry };
+  /** One row, made by its migration. */
+  const Setting = sequelize.define(
+    'Setting',
+    {
+      id: { type: DataTypes.UUID, primaryKey: true },
+      registrationOpen: { type: DataTypes.BOOLEAN, allowNull: false },
+      updatedAt: { type: DataTypes.DATE, allowNull: false },
+    },
+    { ...options, tableName: 'settings' },
+  );
+
+  return { User, Session, Event, Seat, AuditEntry, Setting };
 }

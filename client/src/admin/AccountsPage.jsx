@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { count, formatShortDate } from '@/lib/format.js';
 import { submitOnEnter } from '@/lib/submitOnEnter.js';
+import SignUpSetting from './SignUpSetting.jsx';
 
 /** Left out of the address, which stays short that way. */
 const DEFAULT_SORT = 'createdAt-desc';
@@ -207,6 +208,7 @@ export default function AccountsPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
       <h1 className="font-display text-3xl sm:text-4xl">Accounts</h1>
+      <SignUpSetting />
       {/* Starts over when the address changes, so the fields always show what is applied. */}
       <Filters key={params.toString()} params={params} onApply={show} />
 

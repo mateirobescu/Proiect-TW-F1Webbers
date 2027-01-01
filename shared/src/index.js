@@ -5,6 +5,7 @@ export {
   loginSchema,
   registerSchema,
   signUpFormSchema,
+  updateSettingsSchema,
   updateUserSchema,
 } from './accounts.js';
 export { AUDIT_ACTIONS, AUDIT_OUTCOMES } from './audit.js';

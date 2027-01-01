@@ -11,7 +11,7 @@ const STEPS = [
 ];
 
 export default function HomePage() {
-  const { user, loading } = useAuth();
+  const { user, registrationOpen, loading } = useAuth();
   // Guests get the introduction, others go straight to the list. Wait, so it does not jump.
   if (loading) return null;
   const ListTitle = user ? 'h1' : 'h2';
@@ -26,10 +26,12 @@ export default function HomePage() {
               Choose on the map and check out. While you pay, nobody else can take your seats.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg">
-                <Link to="/register">Create an account</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
+              {registrationOpen && (
+                <Button asChild size="lg">
+                  <Link to="/register">Create an account</Link>
+                </Button>
+              )}
+              <Button asChild size="lg" variant={registrationOpen ? 'outline' : 'default'}>
                 <Link to="/login">Log in</Link>
               </Button>
             </div>

@@ -38,7 +38,7 @@ export function createApp({
   logger = console,
   clientDistDir,
 }) {
-  const { auditTrail, auth, checkIns, events, reservations, sales, tickets, users } = services;
+  const { auditTrail, auth, checkIns, events, reservations, sales, settings, tickets, users } = services;
   const app = express();
   app.disable('x-powered-by');
   // Behind a web server, `req.ip` is the visitor and not the web server. The rate limits need that.
@@ -55,12 +55,12 @@ export function createApp({
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api/v1/auth', createAuthRouter({ auth, config }));
+  app.use('/api/v1/auth', createAuthRouter({ auth, settings, config }));
   app.use('/api/v1', createEventsRouter({ events, sales, checkIns, config }));
   app.use('/api/v1', createReservationsRouter({ reservations, config }));
   app.use('/api/v1', createTicketsRouter({ tickets }));
   app.use('/api/v1', createHistoryRouter({ auditTrail }));
-  app.use('/api/v1/admin', createAdminRouter({ users, auditTrail }));
+  app.use('/api/v1/admin', createAdminRouter({ users, settings, auditTrail }));
 
   // Unknown API routes get the JSON envelope, never the SPA page.
   app.use('/api', notFoundHandler);

@@ -7,9 +7,13 @@ import { validate } from '../middleware/validate.js';
 /**
  * `/auth`: sign-up, login, logout and the current user (FR-A1 to FR-A4).
  *
- * @param {{ auth: ReturnType<import('../../services/auth.js').createAuthService>, config: object }} deps
+ * @param {{
+ *   auth: ReturnType<import('../../services/auth.js').createAuthService>,
+ *   settings: ReturnType<import('../../services/settings.js').createSettingsService>,
+ *   config: object,
+ * }} deps
  */
-export function createAuthRouter({ auth, config }) {
+export function createAuthRouter({ auth, settings, config }) {
   const router = Router();
   const cookie = createSessionCookie(config);
   const limiters = createAccountLimiters(config);
@@ -35,8 +39,10 @@ export function createAuthRouter({ auth, config }) {
   });
 
   // Guests get `{ user: null }`: not being logged in is a normal answer here.
-  router.get('/me', (req, res) => {
-    res.json({ user: req.user });
+  // Pages also need to know if they can offer to create an account (FR-M4).
+  router.get('/me', async (req, res) => {
+    const { registrationOpen } = await settings.get();
+    res.json({ user: req.user, registrationOpen });
   });
 
   return router;

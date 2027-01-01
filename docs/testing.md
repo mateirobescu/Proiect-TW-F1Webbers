@@ -77,7 +77,7 @@ Each acceptance row becomes one test with the same id: W1.1, W1.2, W1.2b, W1.3, 
 | FR-R* reservations | `integration/reservations.test.js`, CON suite |
 | FR-T* tickets | own tickets (FR-T1) in `integration/tickets.test.js`; `integration/reservations.test.js`; the PDF (FR-T3) in `integration/ticketsPdf.test.js` and `unit/ticketsPdf.test.js`; that a scanner reads the QR code in `shared/test/qr.test.js` |
 | FR-C* check-in | `integration/checkIns.test.js`, CON-13, CON-14; camera repeats in `client/test/newCodes.test.js` |
-| FR-M* admin/organizer views | `integration/admin.test.js`, `integration/sales.test.js` |
+| FR-M* admin/organizer views | `integration/admin.test.js` (closing sign-up, FR-M4, with sign-ups racing it), `integration/sales.test.js` |
 | FR-U* audit | AUD suite |
 
 ## 4. Unit tests
@@ -186,10 +186,10 @@ All eight are in `server/test/audit/aud.test.js` (`npm run test:audit`). `recons
 
 | Fault | Cases |
 | :-- | :-- |
-| Data changed without an entry, for example a cancelled reservation, a changed amount, a ticket made unused again, a new admin | 14 |
+| Data changed without an entry, for example a cancelled reservation, a changed amount, a ticket made unused again, a new admin | 15 |
 | The log changed by the owner of the tables: entries removed or altered | 9 |
 | Entries invented by the application itself, which may add but not change | 5 |
-| A service that forgets to write an entry, once for each of the 20 actions of FR-U1 | 20 |
+| A service that forgets to write an entry, once for each of the 22 actions of FR-U1 | 22 |
 
 Two controls keep them honest: with nothing forgotten nothing is found, and a reservation that was removed together with all its entries is *not* found, which is the documented limit.
 
@@ -197,15 +197,16 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 ## 8. End-to-end (Playwright)
 
-`npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 35 seconds, nine of them for the demo data, and needs Google Chrome, which it starts without a window and with an empty profile. Every test runs at desktop width and at phone width (375 px): [buyTicket.spec.js](../e2e/buyTicket.spec.js), [organizer.spec.js](../e2e/organizer.spec.js) and [slowNetwork.spec.js](../e2e/slowNetwork.spec.js).
+`npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 45 seconds, nine of them for the demo data, and needs Google Chrome, which it starts without a window and with an empty profile. Every test runs at desktop width and at phone width (375 px): [admin.spec.js](../e2e/admin.spec.js), [buyTicket.spec.js](../e2e/buyTicket.spec.js), [organizer.spec.js](../e2e/organizer.spec.js) and [slowNetwork.spec.js](../e2e/slowNetwork.spec.js).
 
 - **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets → finds them again later through the menu, filters them and opens each one. Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
 - **E2E-2 (contention smoke), built:** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
 - **W1.7 (slow network), built:** (1) a slow event page and a slow login check say that they are loading; an event page that failed can be loaded again. (2) The server keeps the seat but its answer never comes: after 20 seconds the page says so, and trying again opens the same checkout. Then the payment goes through but the connection breaks: trying again shows the tickets. The history has one hold and one payment. The test moves the clock of the page forward instead of waiting.
 - **E2E-3 (organizer), built:** organizer creates an event from a template and changes its price; visitors do not see the draft. After publishing they do. A visitor buys a seat, and the sale shows up for the organizer. The ticket code lets one person in and is refused the second time. The history of the reservation lists all of it.
+- **E2E-4 (admin), built:** an admin closes sign-up while a visitor is filling in the form. The form is refused and says why, the home and login pages no longer offer an account, and people who have one can still log in. The admin opens it again, and the audit log has both changes.
 - Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1.
 
-**Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. For W1.7, five changes each made the right test fail: no time limit, a limit of 10 seconds, nothing shown during the login check, a new idempotency key for every attempt, and a "Try again" that does not load the seats. For E2E-3, a public list with drafts in it and a ticket that works twice each made it fail at the right step. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
+**Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. For W1.7, five changes each made the right test fail: no time limit, a limit of 10 seconds, nothing shown during the login check, a new idempotency key for every attempt, and a "Try again" that does not load the seats. For E2E-3, a public list with drafts in it and a ticket that works twice each made it fail at the right step. For FR-M4, leaving out the second check or its lock made the race test fail; the first version of that test did not notice, because it sent its requests too late. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
 
 ## 9. Repetition, flakiness and CI
 
@@ -223,7 +224,7 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 
 | Code | Statements | Branches | Tests |
 | :-- | --: | --: | :-- |
-| **Server** (`server/src`) | **98.9 %** (1314 of 1329) | **95.9 %** (607 of 633) | 381 |
+| **Server** (`server/src`) | **99.0 %** (1343 of 1357) | **96.1 %** (624 of 649) | 394 |
 | Shared rules (`shared/src`) | 98.8 % (79 of 80) | 85.3 % (29 of 34) | 36 |
 | Browser code (`client/src`) | 12.1 % (156 of 1286) | 7.7 % (81 of 1047) | 23 |
 
@@ -241,10 +242,10 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 | `src/server.js` | Connects tested parts and starts listening. Every end-to-end run starts it. |
 | `src/cli/**` | `seed.js`, `grantAdmin.js` and `auditCheck.js` only call services that have tests. What `seed.js` adds (`demoData.js`) has tests too (`audit/auditCheck.test.js`), and every end-to-end run starts it. |
 
-Of what is counted, 15 statements never ran:
+Of what is counted, 14 statements never ran:
 
 - **1** is the `down` of a migration (`db/migrate.js`).
-- **7** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (3), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
+- **6** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (2, or 3 in some runs), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
 - **7** are ordinary: confirming or cancelling a reservation that does not exist, the successful answer of `GET /layout-templates`, publishing a draft after the capacity limit was lowered (2), the real clock, which tests replace, a refund while the provider is unreachable, and other methods than `GET` on a page address.
 
 The branches that never ran are these cases too, and fallback values.
@@ -256,7 +257,7 @@ The branches that never ran are these cases too, and fallback values.
 | Not tested | What could go wrong | Risk | What we know, and what would close it |
 | :-- | :-- | :-- | :-- |
 | **Loading and error messages outside the checkout** | A failed request leaves an empty page or no way to try again. | Low | W1.7 is tested for the event page, the checkout and the payment, the login check included. The other pages use the same code for it (`useApi`, `messageOf`), but no test breaks their requests. Creating an event has no idempotency key: if the answer is lost, trying again can leave a second draft, which can be deleted. |
-| **Pages of admins** in a browser: accounts and the audit log; for organizers, drawing rows and sections by hand | A page breaks although the API works, for example an admin cannot change a role. | Low to medium | E2E-3 covers the way of an organizer from a draft to the entrance. The API behind the other pages has tests, the pages have none. Another end-to-end test would close it. |
+| **Pages of admins** in a browser: changing accounts, filtering the audit log; for organizers, drawing rows and sections by hand | A page breaks although the API works, for example an admin cannot change a role. | Low to medium | E2E-3 covers the way of an organizer from a draft to the entrance, E2E-4 closing sign-up. The API behind the other pages has tests, the pages have none. Another end-to-end test would close it. |
 | **Other browsers** than Chrome | Layout or dialogs differ in Safari and Firefox. Nearly every browser on an iPhone is Safari underneath. | Medium | Not tried. Playwright can run the same tests in both. |
 | **The camera at the entrance** | The scanner does not start or does not read a ticket, and there is a queue. | Medium | Tests cover that a decoder reads our QR codes and that one ticket in front of the camera counts once. No test opens a camera. The code can also be typed. Try it on the phone that will be used. |
 | **A real payment provider** | Real providers confirm later and through webhooks. Our flow expects the answer at once. | Low now, high with real money | Only the mock exists, and the server refuses to start with `PAYMENT_PROVIDER=stripe` (tested). Declines, lost answers and failed refunds are tested with the mock. |

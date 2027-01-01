@@ -112,7 +112,9 @@ Constraints: `UNIQUE (event_id, section_id, row_label, seat_number)`; `UNIQUE (i
 
 **payments** — `id`, `reservation_id`, `provider` (`mock|stripe`), `provider_ref`, `idempotency_key` (unique), `amount_cents`, `status` (`PENDING|SUCCEEDED|FAILED|REFUNDED`), `created_at`, `updated_at`. A partial unique index allows at most one `SUCCEEDED` payment per reservation.
 
-**Where it lives:** migrations `0002`–`0007` in `server/src/db/migrations/` (users and sessions; events and seats; reservations, tickets and payments with the INV-1…4 and INV-7 guards; audit log; user names; check-in). No triggers or stored functions are used; the guards are constraints, indexes and role privileges. One rule stays in application code: a reservation is inserted together with at least one ticket (breaking it would block no seat). `server/test/integration/schema.test.js` proves each guard directly in SQL.
+**settings** — one row with a fixed `id`: `registration_open`, `updated_at`. The API may change it, but neither add nor delete rows.
+
+**Where it lives:** migrations `0002`–`0008` in `server/src/db/migrations/` (users and sessions; events and seats; reservations, tickets and payments with the INV-1…4 and INV-7 guards; audit log; user names; check-in; settings). No triggers or stored functions are used; the guards are constraints, indexes and role privileges. One rule stays in application code: a reservation is inserted together with at least one ticket (breaking it would block no seat). `server/test/integration/schema.test.js` proves each guard directly in SQL.
 
 **audit_log** — append-only (**INV-5**):
 `id bigserial`, `occurred_at timestamptz default now()`, `actor_type` (`USER|SYSTEM`), `actor_id` (null for system), `action`, `target_type`, `target_id`, `event_id`, `reservation_id` (both nullable correlation columns), `outcome` (`SUCCESS|REJECTED|FAILED`), `reason`, `request_id`, `details jsonb`.
@@ -180,7 +182,7 @@ Base path `/api/v1`, JSON only, session cookie auth. Collections return `{ data,
 
 | Method & path | Who | Purpose |
 | :-- | :-- | :-- |
-| `POST /auth/register` · `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` | public | accounts and session (FR-A*); sign-up also logs in; `/auth/me` answers `{ user: null }` to guests |
+| `POST /auth/register` · `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` | public | accounts and session (FR-A*); sign-up also logs in; `403 REGISTRATION_CLOSED` while an admin keeps sign-up closed; `/auth/me` answers `{ user, registrationOpen }`, with `user: null` for guests |
 | `GET /events` | public | published events that have not started; `q, venue, from, to` (exclusive)`, availableOnly, sort` (`startsAt`, `price`, `availability`)`, order, page, pageSize` (FR-B1) |
 | `GET /events/:id` | public | detail + layout + per-section availability (FR-B2); closed and cancelled events stay readable by link, drafts are 404 except for their organizer and admins |
 | `GET /events/:id/seats` | public | seat states `FREE / HELD / TAKEN` for the map (no user identities) and counts per section; standing places are only counted |
@@ -198,17 +200,19 @@ Base path `/api/v1`, JSON only, session cookie auth. Collections return `{ data,
 | `GET /tickets` · `GET /tickets/:id` | owner | own issued tickets, `VALID` or `CANCELLED` (FR-T1); list: `q` (event name)`, status, sort` (`startsAt`)`, order, page, pageSize`, without codes; the code is only on a single ticket, while it is `VALID` |
 | `GET /tickets/:id/history` | owner, organizer (own event), admin | audit timeline of one ticket (FR-U5) |
 | `GET /admin/users` · `PATCH /admin/users/:id` | admin | list, role, deactivate (FR-M1) |
+| `PATCH /admin/settings` | admin | body `{ registrationOpen }`: close or open sign-up (FR-M4) |
 | `GET /admin/audit-log` | admin | filter by actor, target, action, outcome, time; paginated, newest first (FR-U6) |
 | `GET /health` | public | liveness + DB check |
 
 Status codes: `400` validation, `401` unauthenticated, `403` forbidden role, `404` missing **or not yours** (no existence leak; a published event is public, so changing someone else's is `403`), `409` conflict/invalid transition/capacity, `422` semantic errors, `429` rate limited.
 
-Stable error codes (initial set): `VALIDATION_ERROR`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `FORBIDDEN`, `NOT_FOUND`, `EMAIL_TAKEN`, `INSUFFICIENT_CAPACITY`, `SEAT_UNAVAILABLE`, `SEAT_IN_USE`, `HOLD_EXPIRED`, `HOLD_LIMIT_REACHED`, `INVALID_TRANSITION`, `CANCELLATION_CLOSED`, `PAYMENT_FAILED`, `RATE_LIMITED`.
+Stable error codes (initial set): `VALIDATION_ERROR`, `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `FORBIDDEN`, `REGISTRATION_CLOSED`, `NOT_FOUND`, `EMAIL_TAKEN`, `INSUFFICIENT_CAPACITY`, `SEAT_UNAVAILABLE`, `SEAT_IN_USE`, `HOLD_EXPIRED`, `HOLD_LIMIT_REACHED`, `INVALID_TRANSITION`, `CANCELLATION_CLOSED`, `PAYMENT_FAILED`, `RATE_LIMITED`.
 
 ## 6. Security design
 
 - **Passwords:** argon2id, 10 to 128 characters; never logged or returned.
 - **Sessions (D3):** random 256-bit token in an `httpOnly`, `SameSite=Lax`, `Secure` (production) cookie; the database stores only its HMAC-SHA-256 keyed with `SESSION_SECRET`, with expiry and revocation. Logout and deactivation revoke sessions. The user's role is read on every request, so changes apply at once. A login locks the user row `FOR SHARE`, so one that races a deactivation cannot leave a live session.
+- **Closed sign-up (FR-M4):** checked before the password is hashed, so robots cost little, and again in the transaction that adds the account. That check locks the settings row `FOR SHARE`, so closing waits for sign-ups in progress and none appears after it. The command line (`npm run db:seed`) may still add accounts.
 - **CSRF:** `SameSite=Lax`, plus rejection of state-changing requests whose `Origin` does not match the request's own `Host`. Only JSON bodies are parsed.
 - **CORS:** off. The SPA is always same-origin: Express serves it in production, and the Vite proxy forwards `/api` in development. No other origin may read responses.
 - **AuthZ layers:** `authenticate` → `requireRole(...)` → object-level checks in the service (owner / organizer-of-event). Every service function receives the actor; there is no “trusted” internal path from a route.

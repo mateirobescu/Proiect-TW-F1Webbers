@@ -64,3 +64,6 @@ export const updateUserSchema = z
   .refine((changes) => changes.role !== undefined || changes.isActive !== undefined, {
     message: 'Provide role, isActive or both',
   });
+
+/** What an admin sets for the whole site (FR-M4). */
+export const updateSettingsSchema = z.strictObject({ registrationOpen: z.boolean() });

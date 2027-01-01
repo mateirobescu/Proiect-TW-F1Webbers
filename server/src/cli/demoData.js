@@ -206,7 +206,7 @@ export async function addDemoData({ sequelize, config: ownConfig, password, now 
     const { email } = account;
     time += 10 * MINUTE;
     if (!(await User.findOne({ where: { email } }))) {
-      await auth.register({}, { ...account, password });
+      await auth.register({}, { ...account, password }, { evenIfClosed: true });
       if (role === 'ADMIN') await users.grantAdmin(email);
     }
     accounts.set(email, await User.findOne({ where: { email } }));

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createServices } from '../../src/services/index.js';
-import { PASSWORD, auditEntries, signUp, uniqueEmail } from '../helpers/accounts.js';
-import { exec, openDatabase, rows } from '../helpers/db.js';
+import { PASSWORD, auditEntries, newAccount, signUp, uniqueEmail } from '../helpers/accounts.js';
+import { exec, expectPgError, openDatabase, rows } from '../helpers/db.js';
 import { buildTestApp } from '../helpers/testApp.js';
 
 let db;
@@ -13,7 +13,7 @@ let admin;
 
 beforeAll(async () => {
   db = openDatabase();
-  const built = buildTestApp({ sequelize: db, env: { LOGIN_MAX_FAILURES: '100' } });
+  const built = buildTestApp({ sequelize: db, env: { LOGIN_MAX_FAILURES: '1000' } });
   ({ app } = built);
   services = createServices({ sequelize: db, clock: built.clock, config: built.config });
   admin = await signUp({ app, db, role: 'ADMIN' });
@@ -23,6 +23,7 @@ afterAll(() => db.close());
 
 const patch = (agent, id, body) => agent.patch(`/api/v1/admin/users/${id}`).send(body);
 const list = (query) => admin.agent.get('/api/v1/admin/users').query(query);
+const setSignUp = (agent, registrationOpen) => agent.patch('/api/v1/admin/settings').send({ registrationOpen });
 const whoAmI = async (agent) => (await agent.get('/api/v1/auth/me')).body.user;
 const roleOf = async (id) => (await rows(db, 'SELECT role FROM users WHERE id = :id', { id }))[0].role;
 
@@ -35,6 +36,7 @@ describe('authorization matrix: /admin', () => {
     const target = await signUp({ app, db });
     const agent = role ? (await signUp({ app, db, role })).agent : request(app);
     for (const res of [
+      await setSignUp(agent, false),
       await agent.get('/api/v1/admin/users'),
       await patch(agent, target.id, { role: 'ADMIN' }),
     ]) {
@@ -124,6 +126,88 @@ describe('FR-M1: changing users', () => {
     for (const body of [{}, { role: 'ROOT' }, { email: 'new@example.test' }]) {
       expect((await patch(admin.agent, target.id, body)).status).toBe(400);
     }
+  });
+});
+
+describe('FR-M4: closing sign-up', () => {
+  const register = (account = newAccount()) => request(app).post('/api/v1/auth/register').send(account);
+  const settingEntries = () =>
+    rows(db, `SELECT action, actor_id, outcome, details, request_id FROM audit_log WHERE target_type = 'setting' ORDER BY id`);
+  afterEach(() => exec(db, 'UPDATE settings SET registration_open = true'));
+
+  it('no account is created while it is closed, and existing ones work as before', async () => {
+    const existing = await signUp({ app, db });
+    expect((await setSignUp(admin.agent, false)).body).toEqual({ settings: { registrationOpen: false } });
+
+    const account = newAccount();
+    const refused = await register(account);
+    expect([refused.status, refused.body.error.code]).toEqual([403, 'REGISTRATION_CLOSED']);
+    expect(refused.headers['set-cookie']).toBeUndefined();
+    expect(await rows(db, 'SELECT id FROM users WHERE email = :email', { email: account.email })).toEqual([]);
+    // The same answer for an e-mail that is in use, so it tells nothing about it.
+    expect((await register(newAccount({ email: existing.email }))).body.error.code).toBe('REGISTRATION_CLOSED');
+
+    const login = await request(app).post('/api/v1/auth/login').send({ email: existing.email, password: PASSWORD });
+    expect(login.status).toBe(200);
+    expect((await request(app).get('/api/v1/auth/me')).body).toEqual({ user: null, registrationOpen: false });
+
+    await setSignUp(admin.agent, true);
+    expect((await register(account)).status).toBe(201);
+    expect((await request(app).get('/api/v1/auth/me')).body).toEqual({ user: null, registrationOpen: true });
+  });
+
+  it('each change is audited once, with who did it', async () => {
+    const before = (await settingEntries()).length;
+    const closed = await setSignUp(admin.agent, false);
+    await setSignUp(admin.agent, false);
+    await setSignUp(admin.agent, true);
+    const entry = (action, from, to) => ({
+      action,
+      actor_id: admin.id,
+      outcome: 'SUCCESS',
+      request_id: expect.any(String),
+      details: { before: { registrationOpen: from }, after: { registrationOpen: to } },
+    });
+    const added = (await settingEntries()).slice(before);
+    expect(added).toEqual([entry('REGISTRATION_CLOSED', true, false), entry('REGISTRATION_OPENED', false, true)]);
+    expect(added[0].request_id).toBe(closed.headers['x-request-id']);
+  });
+
+  it('if the entry cannot be written, sign-up stays as it was', async () => {
+    vi.spyOn(db.models.AuditEntry, 'create').mockRejectedValueOnce(new Error('disk full'));
+    expect((await setSignUp(admin.agent, false)).status).toBe(500);
+    expect((await register()).status).toBe(201);
+  });
+
+  it('sign-ups racing the closing: none appears after it', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      // `then` sends the request now; otherwise it would wait until somebody asks for the answer.
+      const racing = Array.from({ length: 5 }, () => register().then((res) => res));
+      // Hashing the password takes a while, so spread the closing over that window.
+      await new Promise((resolve) => setTimeout(resolve, i * 8));
+      await setSignUp(admin.agent, false);
+      const count = async () => (await rows(db, 'SELECT count(*)::int AS n FROM users'))[0].n;
+      const whenClosed = await count();
+      const statuses = (await Promise.all(racing)).map(({ status }) => status);
+      expect(statuses.every((status) => [201, 403].includes(status))).toBe(true);
+      expect(await count()).toBe(whenClosed);
+      await setSignUp(admin.agent, true);
+    }
+  });
+
+  it('the command line can still add accounts', async () => {
+    await setSignUp(admin.agent, false);
+    const { user } = await services.auth.register({}, newAccount(), { evenIfClosed: true });
+    expect(user.role).toBe('ATTENDEE');
+  });
+
+  it.each([{}, { registrationOpen: 'no' }, { registrationOpen: true, more: 1 }])('refuses the body %j', async (body) => {
+    expect((await admin.agent.patch('/api/v1/admin/settings').send(body)).status).toBe(400);
+  });
+
+  it('the settings are one row that the API can neither add to nor delete', async () => {
+    await expectPgError(exec(db, 'DELETE FROM settings'), '42501');
+    await expectPgError(exec(db, 'INSERT INTO settings (id) VALUES (gen_random_uuid())'), '42501');
   });
 });
 

@@ -21,11 +21,12 @@ const publicUser = ({ id, email, firstName, lastName, role }) => ({ id, email, f
  *   sequelize: import('sequelize').Sequelize,
  *   models: ReturnType<import('../db/models/index.js').initModels>,
  *   audit: ReturnType<import('./audit.js').createAuditService>,
+ *   settings: ReturnType<import('./settings.js').createSettingsService>,
  *   clock: { now(): Date },
  *   config: { sessionSecret: string, sessionTtlHours: number },
  * }} deps
  */
-export function createAuthService({ sequelize, models, audit, clock, config }) {
+export function createAuthService({ sequelize, models, audit, settings, clock, config }) {
   const { User, Session } = models;
 
   /** The cookie holds the token; the database holds only this keyed hash. */
@@ -49,12 +50,17 @@ export function createAuthService({ sequelize, models, audit, clock, config }) {
      * Creates an ATTENDEE account and signs it in.
      * @param {{ requestId?: string }} ctx
      * @param {{ firstName: string, lastName: string, email: string, password: string }} input
-     * @throws {AppError} `EMAIL_TAKEN`
+     * @param {{ evenIfClosed?: boolean }} [options] For the command line: it may add accounts
+     *   while an admin keeps sign-up closed for visitors (FR-M4).
+     * @throws {AppError} `REGISTRATION_CLOSED`, `EMAIL_TAKEN`
      */
-    async register({ requestId }, { firstName, lastName, email, password }) {
+    async register({ requestId }, { firstName, lastName, email, password }, { evenIfClosed = false } = {}) {
+      // Asked twice: here, to hash nothing for robots, and again with the new row.
+      if (!evenIfClosed) await settings.assertRegistrationOpen();
       const passwordHash = await argon2.hash(password, HASHING);
       try {
         return await sequelize.transaction(async (transaction) => {
+          if (!evenIfClosed) await settings.assertRegistrationOpen(transaction);
           const user = await User.create(
             { firstName, lastName, email, passwordHash, createdAt: clock.now() },
             { transaction },

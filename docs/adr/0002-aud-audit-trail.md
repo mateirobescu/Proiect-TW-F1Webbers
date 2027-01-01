@@ -68,7 +68,7 @@ npm run test:audit
 
 Result on 2026-12-27: 26 of 26 tests pass in about 3 seconds (macOS, Node 26, PostgreSQL 17 in Docker).
 
-**The whole log against the data, added on 2027-01-01:** `npm run audit:check` replays the entries of every reservation, event and account and compares the end with the tables. On the demo data (200 reservations, 1,491 entries) it finds nothing and takes well under a second. [auditCheck.test.js](../../server/test/audit/auditCheck.test.js) then causes 48 faults, and each is found: 14 changes of data without an entry, 9 entries removed or altered by the owner, 5 invented ones, and each of the 20 actions forgotten by its service. With these the suite has 79 tests and takes about 18 seconds.
+**The whole log against the data, added on 2027-01-01:** `npm run audit:check` replays the entries of every reservation, event and account, and of the settings, and compares the end with the tables. On the demo data (200 reservations, 1,491 entries) it finds nothing and takes well under a second. [auditCheck.test.js](../../server/test/audit/auditCheck.test.js) then causes 51 faults, and each is found: 15 changes of data without an entry, 9 entries removed or altered by the owner, 5 invented ones, and each of the 22 actions forgotten by its service. With these the suite has 82 tests and takes about 18 seconds.
 
 **Negative control**, done by hand on the same day: three faults were put into the services one at a time, and the suite failed each time. Entry written outside the transaction: AUD-2 fails. Cancelled tickets not recorded: AUD-1 and AUD-5 fail. History readable by everybody: AUD-6 fails.
 

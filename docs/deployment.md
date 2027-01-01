@@ -82,6 +82,8 @@ Sign up on the site, then on the server, in `~/tickets`:
 docker compose exec tickets node server/src/cli/grantAdmin.js you@example.com
 ```
 
+On a public site, close sign-up once everybody has an account: account menu → **Manage accounts** → **Close sign-up**. Existing accounts keep working, and the command below still adds the demo accounts.
+
 For the demo accounts and events, choose a new password. The one in the source code is public, and one of the accounts is an admin, so the script refuses it.
 
 ```bash

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayEvent, replayReservation, replayUser } from '../../src/domain/auditReplay.js';
+import { replayEvent, replayReservation, replaySettings, replayUser } from '../../src/domain/auditReplay.js';
 
 const entry = (action, targetType, details = {}, more = {}) => ({
   action,
@@ -72,6 +72,14 @@ describe('replaying an event', () => {
     ['an action of something else', [entry('TICKET_ISSUED', 'event')], 'TICKET_ISSUED is unknown here'],
   ])('refuses a story that cannot be: %s', (_name, entries, message) => {
     expect(() => replayEvent(entries)).toThrow(message);
+  });
+});
+
+describe('replaying the settings', () => {
+  it('sign-up is open until the log says otherwise', () => {
+    expect(replaySettings([])).toEqual({ registrationOpen: true });
+    const details = { before: { registrationOpen: true }, after: { registrationOpen: false } };
+    expect(replaySettings([entry('REGISTRATION_CLOSED', 'setting', details)])).toEqual({ registrationOpen: false });
   });
 });
 
