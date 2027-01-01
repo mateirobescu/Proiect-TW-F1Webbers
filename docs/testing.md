@@ -65,7 +65,7 @@ Every test name starts with the id it verifies, e.g. `INV-1: …`, `W1.2b: …`,
 | INV-7 | Seat with a live ticket cannot be removed | `W3.3`; direct `DELETE FROM seats` blocked by `ON DELETE RESTRICT` | integration |
 
 ### 3.2 Workflows
-Each acceptance row becomes one test with the same id: W1.1, W1.2, W1.2b, W1.3, W1.4, W1.5, W1.6, W1.7 (UI/E2E), W2.1–W2.4, W3.1–W3.5, W4.1–W4.3. Rows that are UI-only (W1.7 loading/error states) are covered by frontend unit tests plus the E2E run.
+Each acceptance row becomes one test with the same id: W1.1, W1.2, W1.2b, W1.3, W1.4, W1.5, W1.6, W1.7 (UI/E2E), W2.1–W2.4, W3.1–W3.5, W4.1–W4.3. Rows that are UI-only (W1.7 loading/error states) are covered by the end-to-end tests (§8).
 
 ### 3.3 Functional requirement groups
 
@@ -184,14 +184,15 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 ## 8. End-to-end (Playwright)
 
-`npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 15 seconds and needs Google Chrome, which it starts without a window and with an empty profile. Both tests run at desktop width and at phone width (375 px): [buyTicket.spec.js](../e2e/buyTicket.spec.js).
+`npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 20 seconds and needs Google Chrome, which it starts without a window and with an empty profile. Every test runs at desktop width and at phone width (375 px): [buyTicket.spec.js](../e2e/buyTicket.spec.js) and [slowNetwork.spec.js](../e2e/slowNetwork.spec.js).
 
 - **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets → finds them again later through the menu, filters them and opens each one. Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
 - **E2E-2 (contention smoke), built:** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
+- **W1.7 (slow network), built:** (1) a slow event page and a slow login check say that they are loading; an event page that failed can be loaded again. (2) The server keeps the seat but its answer never comes: after 20 seconds the page says so, and trying again opens the same checkout. Then the payment goes through but the connection breaks: trying again shows the tickets. The history has one hold and one payment. The test moves the clock of the page forward instead of waiting.
 - **E2E-3 (organizer, optional if time), not built:** organizer creates an event from a template, publishes it, sees it in the public list.
-- Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1. Loading and error states (W1.7) are not covered yet, see §10.3.
+- Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1.
 
-**Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
+**Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. For W1.7, five changes each made the right test fail: no time limit, a limit of 10 seconds, nothing shown during the login check, a new idempotency key for every attempt, and a "Try again" that does not load the seats. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
 
 ## 9. Repetition, flakiness and CI
 
@@ -205,17 +206,17 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 ### 10.1 Results
 
-Measured on 2027-01-01 at commit `355f6ff`, with Vitest and its V8 coverage provider.
+Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 
 | Code | Statements | Branches | Tests |
 | :-- | --: | --: | :-- |
 | **Server** (`server/src`) | **98.4 %** (1181 of 1200) | **95.6 %** (518 of 542) | 313 |
 | Shared rules (`shared/src`) | 98.8 % (79 of 80) | 85.3 % (29 of 34) | 36 |
-| Browser code (`client/src`) | 12.3 % (156 of 1266) | 7.8 % (81 of 1042) | 23 |
+| Browser code (`client/src`) | 12.1 % (156 of 1286) | 7.7 % (81 of 1047) | 23 |
 
 - The course asks for the server only: at least 70 % of statements and 60 % of branches. `npm run coverage` measures it, **fails below these numbers** and writes an HTML report to `server/coverage/`.
 - The other two have no threshold. To measure them, run `npx vitest run --coverage --coverage.include='src/**/*.{js,jsx}'` in `shared/` or `client/`.
-- The browser number counts unit tests only. They cover the rules (seat map geometry, picking seats, layout edits, texts of the audit log) and no components. The end-to-end tests run the pages for buying a ticket, but are not counted.
+- The browser number counts unit tests only. They cover the rules (seat map geometry, picking seats, layout edits, texts of the audit log) and no components. The end-to-end tests run the pages for buying a ticket (§8), but are not counted.
 - Coverage says that a line ran, not that a test would notice a mistake in it. For that we remove guards and watch the tests fail (§6.3, §8).
 
 ### 10.2 What the server number leaves out
@@ -241,8 +242,7 @@ The branches that never ran are these cases too, and fallback values.
 
 | Not tested | What could go wrong | Risk | What we know, and what would close it |
 | :-- | :-- | :-- | :-- |
-| **A server that never answers** (W1.7) | The button keeps spinning, without a message or a way to try again. | **High: this does happen** | Tried by hand: nothing after 20 seconds. The browser code sets no time limit, so the "timeout with retry" of W1.7 is missing. Needs a limit in `client/src/api/client.js`, longer than the server itself may wait for a payment (three attempts of 5 seconds), and a test. |
-| **Loading and error messages** (rest of W1.7) | A failed request leaves an empty page, or a second click buys twice. | Medium | Tried by hand, all fine: a slow page says so, an error offers "Try again", and a checkout or payment whose answer got lost can be repeated and is charged once. The server side of repeating has tests (FR-R6, W1.5, CON-6, CON-12). Needs an end-to-end test that delays and drops answers. |
+| **Loading and error messages outside the checkout** | A failed request leaves an empty page or no way to try again. | Low | W1.7 is tested for the event page, the checkout and the payment, the login check included. The other pages use the same code for it (`useApi`, `messageOf`), but no test breaks their requests. Creating an event has no idempotency key: if the answer is lost, trying again can leave a second draft, which can be deleted. |
 | **Pages of organizers and admins** in a browser: editing events, sales, check-in, accounts, audit log, history | A page breaks although the API works, for example an organizer cannot save a layout. | Medium | The API behind each page has tests; the pages have none. Needs E2E-3 (§8) for organizers, at least. |
 | **Other browsers** than Chrome | Layout or dialogs differ in Safari and Firefox. Nearly every browser on an iPhone is Safari underneath. | Medium | Not tried. Playwright can run the same tests in both. |
 | **The camera at the entrance** | The scanner does not start or does not read a ticket, and there is a queue. | Medium | Tests cover that a decoder reads our QR codes and that one ticket in front of the camera counts once. No test opens a camera. The code can also be typed. Try it on the phone that will be used. |
@@ -252,6 +252,8 @@ The branches that never ran are these cases too, and fallback values.
 | **Undoing a migration** | `down` fails when we need it. | Low | Tried by hand on an empty database: all seven undone and applied again, with the same number of columns, indexes, constraints and rights. Undoing them deletes data, so on the server a copy of the database is the way back. |
 | **The deployment** | The script or the container fails, and the site is down. | Low | `deploy/deploy.sh` waits until the app reports healthy, which is its only check. Open the site after each run. |
 | **A new endpoint without an access check** | Somebody reads or changes what is not theirs. | Low today | Every endpoint that needs a login is tested without one. Nothing forces the next one to be: that is up to review. |
+
+**Found and fixed while writing this table:** the page had no time limit, so a server that never answered left the button spinning forever, and pages that need a login stayed empty during the login check. Both were part of W1.7, and both have a test now.
 
 **No continuous integration:** all of this runs only when one of us starts it. The plan for it is in §9.
 

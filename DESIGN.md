@@ -133,6 +133,7 @@ Everything clickable shows the hand cursor, and disabled controls do not. A glob
 Every view that loads data needs all three.
 
 - **Empty** says what will appear here and, if the user can do something about it, offers the button.
+- **Loading** says what is loading, with `role="status"`. Never leave the page empty.
 - **Error** says what went wrong in plain words and offers a retry.
 - Never show invented events, numbers or reviews to fill a page.
 

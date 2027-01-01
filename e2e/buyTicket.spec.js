@@ -1,44 +1,14 @@
 // Workflow W1 in a real browser (docs/testing.md §8), at desktop and at phone width.
 import { expect, test } from '@playwright/test';
-import { PASSWORD } from './settings.js';
+import { expectNoSideScroll, freeSeats, heading, logIn, openEvent } from './steps.js';
 
-const freeSeats = (page) => page.getByRole('checkbox', { name: /^Stalls, .*, free$/ });
 /** "Stalls, row A, seat 3, RON 90, free" → "Stalls, row A, seat 3" */
 const seatOf = async (checkbox) => (await checkbox.getAttribute('aria-label')).split(', ').slice(0, 3).join(', ');
-const heading = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
 
 /** The codes printed next to the QR codes, without the spaces. */
 async function shownCodes(page) {
   const shown = await page.getByText('Ticket code').locator('xpath=following-sibling::p[1]').allTextContents();
   return shown.map((code) => code.replaceAll(' ', ''));
-}
-
-/** The seat map may scroll inside its box, the page itself may not (W1.7). */
-async function expectNoSideScroll(page) {
-  const extra = await page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return scrollWidth - clientWidth;
-  });
-  expect(extra, `${page.url()} is wider than the screen`).toBeLessThanOrEqual(0);
-}
-
-async function logIn(page, email) {
-  await page.goto('/login');
-  await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('button', { name: /^Account menu for/ })).toBeVisible();
-}
-
-async function openEvent(page, title) {
-  await page.goto('/');
-  await page.getByLabel('Event name').fill(title);
-  await page.getByRole('button', { name: 'Show events' }).click();
-  // Exactly one event left: the filter works, and the others are gone.
-  await expect(page.getByText('1 event', { exact: true })).toBeVisible();
-  await expectNoSideScroll(page);
-  await page.getByRole('link', { name: new RegExp(title) }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
 }
 
 test('E2E-1: log in, find an event, pick seats, pay and get the tickets', async ({ page }) => {
