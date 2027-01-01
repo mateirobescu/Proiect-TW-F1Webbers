@@ -60,7 +60,7 @@ Every test name starts with the id it verifies, e.g. `INV-1: …`, `W1.2b: …`,
 | INV-3 | Expiry and confirmation never both succeed; no duplicate tickets | CON-5, CON-6, CON-9; unique `(reservation_id, seat_id)` violation test | CON |
 | INV-4 | One ticket per held seat; ticket status mirrors reservation | invariant query after every test; cascade tests (updating a reservation updates its tickets; a ticket status cannot be set on its own) | integration |
 | INV-5 | Audit entries immutable and atomic with the change | AUD-2, AUD-4 | AUD |
-| INV-6 | Users access only their own reservations/tickets | authorization matrix (§5.4), cross-user tests, `HELD` ticket never listed | integration |
+| INV-6 | Users access only their own reservations/tickets | authorization matrix (§5.4), cross-user tests, `HELD` ticket never listed (`integration/tickets.test.js`) | integration |
 | INV-8 | A ticket is used once, and not both used and paid back | CON-13, CON-14; `integration/checkIns.test.js` | CON |
 | INV-7 | Seat with a live ticket cannot be removed | `W3.3`; direct `DELETE FROM seats` blocked by `ON DELETE RESTRICT` | integration |
 
@@ -75,7 +75,7 @@ Each acceptance row becomes one test with the same id: W1.1, W1.2, W1.2b, W1.3, 
 | FR-E* events, FR-L* layouts | `unit/events.test.js` (state machine, seats from a layout, templates), `shared/test/`, `integration/events.test.js`; drawing (FR-L4) in `client/test/` |
 | FR-B* browsing | `integration/event-list.test.js` (filters, sorting, pagination, invalid params) |
 | FR-R* reservations | `integration/reservations.test.js`, CON suite |
-| FR-T* tickets | `integration/reservations.test.js`; the PDF (FR-T3) in `integration/ticketsPdf.test.js` and `unit/ticketsPdf.test.js`; that a scanner reads the QR code in `shared/test/qr.test.js` |
+| FR-T* tickets | own tickets (FR-T1) in `integration/tickets.test.js`; `integration/reservations.test.js`; the PDF (FR-T3) in `integration/ticketsPdf.test.js` and `unit/ticketsPdf.test.js`; that a scanner reads the QR code in `shared/test/qr.test.js` |
 | FR-C* check-in | `integration/checkIns.test.js`, CON-13, CON-14; camera repeats in `client/test/newCodes.test.js` |
 | FR-M* admin/organizer views | `integration/admin.test.js`, `integration/sales.test.js` |
 | FR-U* audit | AUD suite |
@@ -110,7 +110,7 @@ A table-driven test iterates **every endpoint × every role** (guest, attendee, 
 - Attendee cannot create/publish events, list users or read the audit log (403).
 - Organizer cannot edit or cancel **another organizer’s** event (W3.5) and cannot read its reservations or history.
 - **Cross-user access (INV-6):** user B reading or cancelling user A’s reservation/ticket/history → 404 and an audited `REJECTED` entry (W2.4); never 200.
-- A `HELD` ticket is absent from `GET /tickets` and its `code` never appears in any response until `VALID`.
+- A `HELD` ticket is absent from `GET /tickets` and its `code` never appears in any response until `VALID`. Nor is a seat of a checkout that was cancelled before paying, although its status is `CANCELLED` like that of a returned ticket.
 - Privilege escalation: attendee cannot set their own `role` via `PATCH`/register body (extra fields ignored or rejected).
 
 ### 5.5 Reservations (single-user flows)
@@ -186,7 +186,7 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 `npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 15 seconds and needs Google Chrome, which it starts without a window and with an empty profile. Both tests run at desktop width and at phone width (375 px): [buyTicket.spec.js](../e2e/buyTicket.spec.js).
 
-- **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets ("My tickets" is not built yet; they are on the page of the reservation). Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
+- **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets → finds them again later through the menu, filters them and opens each one. Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
 - **E2E-2 (contention smoke), built:** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
 - **E2E-3 (organizer, optional if time), not built:** organizer creates an event from a template, publishes it, sees it in the public list.
 - Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1. Loading and error states (W1.7) are not covered yet.

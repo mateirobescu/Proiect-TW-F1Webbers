@@ -13,6 +13,7 @@ import { createEventsRouter } from './http/routes/events.js';
 import { createHealthRouter } from './http/routes/health.js';
 import { createHistoryRouter } from './http/routes/history.js';
 import { createReservationsRouter } from './http/routes/reservations.js';
+import { createTicketsRouter } from './http/routes/tickets.js';
 import { createServices } from './services/index.js';
 
 /**
@@ -37,7 +38,7 @@ export function createApp({
   logger = console,
   clientDistDir,
 }) {
-  const { auditTrail, auth, checkIns, events, reservations, sales, users } = services;
+  const { auditTrail, auth, checkIns, events, reservations, sales, tickets, users } = services;
   const app = express();
   app.disable('x-powered-by');
   // Behind a web server, `req.ip` is the visitor and not the web server. The rate limits need that.
@@ -57,6 +58,7 @@ export function createApp({
   app.use('/api/v1/auth', createAuthRouter({ auth, config }));
   app.use('/api/v1', createEventsRouter({ events, sales, checkIns, config }));
   app.use('/api/v1', createReservationsRouter({ reservations, config }));
+  app.use('/api/v1', createTicketsRouter({ tickets }));
   app.use('/api/v1', createHistoryRouter({ auditTrail }));
   app.use('/api/v1/admin', createAdminRouter({ users, auditTrail }));
 

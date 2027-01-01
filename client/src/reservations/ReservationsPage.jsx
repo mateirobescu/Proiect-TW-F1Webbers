@@ -48,7 +48,7 @@ export default function ReservationsPage() {
               'Choose another status.'
             ) : (
               <>
-                <p>Your tickets appear here once you check out.</p>
+                <p>They appear here once you check out.</p>
                 <Button asChild variant="outline" className="mt-4">
                   <Link to="/">See the events</Link>
                 </Button>

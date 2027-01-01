@@ -195,7 +195,8 @@ Base path `/api/v1`, JSON only, session cookie auth. Collections return `{ data,
 | `GET /reservations/:id/tickets.pdf` | owner | the tickets as a PDF with QR codes, three to an A4 page (FR-T3); `timeZone` for the start time (default `Europe/Bucharest`); `409` unless `CONFIRMED` |
 | `POST /reservations/:id/confirm` · `POST /reservations/:id/cancel` | owner (cancel also organizer/admin) | transitions |
 | `GET /reservations/:id/history` | owner, organizer (own event), admin | audit timeline (FR-U5) |
-| `GET /tickets` · `GET /tickets/:id` · `GET /tickets/:id/history` | owner (history also organizer/admin) | tickets (FR-T1, U5) |
+| `GET /tickets` · `GET /tickets/:id` | owner | own issued tickets, `VALID` or `CANCELLED` (FR-T1); list: `q` (event name)`, status, sort` (`startsAt`)`, order, page, pageSize`, without codes; the code is only on a single ticket, while it is `VALID` |
+| `GET /tickets/:id/history` | owner, organizer (own event), admin | audit timeline of one ticket (FR-U5) |
 | `GET /admin/users` · `PATCH /admin/users/:id` | admin | list, role, deactivate (FR-M1) |
 | `GET /admin/audit-log` | admin | filter by actor, target, action, outcome, time; paginated, newest first (FR-U6) |
 | `GET /health` | public | liveness + DB check |
@@ -234,7 +235,7 @@ refund({ providerRef, idempotencyKey }) → { status: 'REFUNDED' | 'FAILED' }
 
 ## 8. Frontend design
 
-**Pages / routes:** `/` event list (filters, sort, pagination) · `/events/:id` detail + seat map + picked seats · `/reservations` own reservations, unfinished checkouts too · `/reservations/:id` countdown, pay, cancel, tickets · `/reservations/:id/history`, `/tickets/:id/history` timeline from the audit log · `/tickets` my tickets (to build) · `/login`, `/register` · organizer: `/organizer/events`, `/organizer/events/new` (template picker + JSON/layout editor + live preview), `/organizer/events/:id` (edit, publish, cancel), `/organizer/events/:id/sales` (seats, revenue, reservations with history and cancel), `/organizer/events/:id/check-in` (scan tickets) · admin: `/admin/users` (search, filters, roles, deactivate), `/admin/audit`.
+**Pages / routes:** `/` event list (filters, sort, pagination) · `/events/:id` detail + seat map + picked seats · `/reservations` own reservations, unfinished checkouts too · `/reservations/:id` countdown, pay, cancel, tickets · `/reservations/:id/history`, `/tickets/:id/history` timeline from the audit log · `/tickets` own tickets by event (filters, sort, pagination) · `/tickets/:id` one ticket with its QR code · `/login`, `/register` · organizer: `/organizer/events`, `/organizer/events/new` (template picker + JSON/layout editor + live preview), `/organizer/events/:id` (edit, publish, cancel), `/organizer/events/:id/sales` (seats, revenue, reservations with history and cancel), `/organizer/events/:id/check-in` (scan tickets) · admin: `/admin/users` (search, filters, roles, deactivate), `/admin/audit`.
 
 **Structure:** feature folders; a thin `api/` client (fetch wrapper that attaches `Idempotency-Key`, parses the error envelope); an `AuthProvider`; React Router with role-guarded routes (UX only; the server enforces). Server state starts with plain `fetch` through the `api/` client and a small `useApi`-style hook that returns `{ data, loading, error, refetch }`. **TanStack Query is deferred, not rejected:** if caching, background refetching or mutation handling gets repetitive, we may switch; keeping all server calls behind `api/` and these hooks keeps that switch cheap.
 
@@ -294,7 +295,7 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 | Best-available allocation under `SKIP LOCKED` could give false `INSUFFICIENT_CAPACITY` | blocking retry before rejecting; verify with CON test 1 and record in the ADR |
 | Lock contention on hot seats lowers throughput | measured: no waiting worth mentioning ([capacity.md](capacity.md)) |
 | Reservation/ticket status drift (tickets mirror the reservation) | cascading foreign key and generated column + invariant queries in tests |
-| A `HELD` ticket leaking to users as if it were a real ticket | list/detail queries filter on `VALID`/`CANCELLED`; `code` only serialized when `VALID`; negative test |
+| A `HELD` ticket leaking to users as if it were a real ticket | list and detail only return `VALID`/`CANCELLED` tickets of reservations that were confirmed; `code` only serialized when `VALID`; negative tests in `integration/tickets.test.js` |
 | Payment succeeds after hold expires | automatic refund and audit (tested with the mock); revisit with Stripe |
 | Clock skew with multiple instances | documented limitation; DB `now()` is the alternative |
 | Extra libraries (Zod, argon2, helmet, PDFKit with fontkit, uqr for QR codes (jsQR reads them, loaded only on the check-in page), the Archivo and DejaVu font packages, Tailwind CSS, shadcn/ui, lucide-react; React Router and Sequelize are required/standard) | each is justified above; list them in the README. TanStack Query is deferred and may be added later |

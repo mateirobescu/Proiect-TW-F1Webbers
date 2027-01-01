@@ -3,6 +3,8 @@ import { z } from 'zod';
 /** Reservation schemas (requirements.md FR-R1, FR-R2), used by the API and the event page. */
 
 export const RESERVATION_STATUSES = Object.freeze(['HELD', 'CONFIRMED', 'EXPIRED', 'CANCELLED']);
+/** Of tickets that were issued (FR-T1). The seats of a checkout have the status of the checkout, but are not tickets yet. */
+export const TICKET_STATUSES = Object.freeze(['VALID', 'CANCELLED']);
 
 const unique = (values) => new Set(values).size === values.length;
 

@@ -67,7 +67,7 @@ Roles are enforced **server-side** on every endpoint (authentication + role chec
 - **FR-R7** `HOLD_TTL` is configurable by environment variable (default 5 min; tests use a few seconds).
 
 ### 4.5 Tickets
-- **FR-T1** Attendees list their own tickets (filter by status/event, sort by event date, paginate) and open a ticket detail with a unique ticket code. Only `VALID` and `CANCELLED` tickets are listed; `HELD` tickets are part of an unconfirmed hold and are never shown as tickets or expose their code.
+- **FR-T1** Attendees list their own tickets (filter by status/event, sort by event date, paginate) and open a ticket detail with a unique ticket code. Only `VALID` and `CANCELLED` tickets are listed; `HELD` tickets are part of an unconfirmed hold and are never shown as tickets or expose their code. The same goes for the seats of a checkout that was cancelled before it was paid: their status is `CANCELLED` too, but nobody ever had a ticket for them.
 - **FR-T2** A user can never read another user's reservation or ticket (404 for non-owners, not 403, to avoid existence disclosure).
 - **FR-T3** The owner downloads the tickets of a `CONFIRMED` reservation as one PDF, with event, place, name and ticket code on each. The code is also shown as a QR code, there and on the page. Any other status is refused, because those tickets do not admit anybody.
 

@@ -1,4 +1,4 @@
-import { CalendarCog, LogOut, ScrollText, Ticket, Users } from 'lucide-react';
+import { CalendarCog, LogOut, ReceiptText, ScrollText, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
@@ -64,8 +64,14 @@ export default function AccountMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="py-2">
-          <Link to="/reservations">
+          <Link to="/tickets">
             <Ticket />
+            Your tickets
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="py-2">
+          <Link to="/reservations">
+            <ReceiptText />
             Your reservations
           </Link>
         </DropdownMenuItem>

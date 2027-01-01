@@ -100,11 +100,11 @@ Use what exists before writing something new.
 | Nothing here, or could not load | `Notice`, `LoadError` in [`Notice.jsx`](client/src/components/Notice.jsx) |
 | Pages of a list | [`Pagination.jsx`](client/src/components/Pagination.jsx) |
 | Seat map | [`SeatMap.jsx`](client/src/seatmap/SeatMap.jsx); a picture without `onToggle`, clickable with it |
-| Role or status | `Badge` ([`ReservationStatus.jsx`](client/src/reservations/ReservationStatus.jsx) for reservations) |
+| Role or status | `Badge` ([`ReservationStatus.jsx`](client/src/reservations/ReservationStatus.jsx) for reservations, [`TicketStatus.jsx`](client/src/tickets/TicketStatus.jsx) for tickets) |
 | Time left to check out | [`useCountdown.js`](client/src/reservations/useCountdown.js), as `m:ss` in `role="timer"` |
 | Sold, in checkout and free seats of a section | The bar in [`SalesPage.jsx`](client/src/organizer/SalesPage.jsx): dark for sold, amber for checkout, always with the numbers in words below |
 | Yes or no at a glance, as at the entrance | The answer box in [`CheckInPage.jsx`](client/src/checkin/CheckInPage.jsx): full green or red, a sign, and the answer in words |
-| Ticket | [`Ticket.jsx`](client/src/components/Ticket.jsx); printed: [`pdf.js`](server/src/tickets/pdf.js), which repeats the light colours and the logo. QR codes are plain black on the paper colour, with nothing closer than 4 modules, or scanners fail |
+| Ticket | The shape: [`Ticket.jsx`](client/src/components/Ticket.jsx); a valid ticket with its code: [`IssuedTicket.jsx`](client/src/tickets/IssuedTicket.jsx); printed: [`pdf.js`](server/src/tickets/pdf.js), which repeats the light colours and the logo. QR codes are plain black on the paper colour, with nothing closer than 4 modules, or scanners fail |
 
 Add another shadcn component from the `client/` folder:
 

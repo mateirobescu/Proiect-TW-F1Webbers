@@ -7,6 +7,12 @@ const freeSeats = (page) => page.getByRole('checkbox', { name: /^Stalls, .*, fre
 const seatOf = async (checkbox) => (await checkbox.getAttribute('aria-label')).split(', ').slice(0, 3).join(', ');
 const heading = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
 
+/** The codes printed next to the QR codes, without the spaces. */
+async function shownCodes(page) {
+  const shown = await page.getByText('Ticket code').locator('xpath=following-sibling::p[1]').allTextContents();
+  return shown.map((code) => code.replaceAll(' ', ''));
+}
+
 /** The seat map may scroll inside its box, the page itself may not (W1.7). */
 async function expectNoSideScroll(page) {
   const extra = await page.evaluate(() => {
@@ -63,11 +69,10 @@ test('E2E-1: log in, find an event, pick seats, pay and get the tickets', async 
   await page.getByRole('button', { name: 'Pay RON 180' }).click();
 
   const codes = await test.step('two tickets appear', async () => {
-    await expect(heading(page, 'Your tickets')).toBeVisible();
+    await expect(heading(page, 'Reservation confirmed')).toBeVisible();
     await expect(page.getByRole('img', { name: 'QR code' })).toHaveCount(2);
     await expectNoSideScroll(page);
-    const shown = await page.getByText('Ticket code').locator('xpath=following-sibling::p[1]').allTextContents();
-    return shown.map((code) => code.replaceAll(' ', ''));
+    return shownCodes(page);
   });
 
   await test.step('the server stored the same', async () => {
@@ -82,10 +87,31 @@ test('E2E-1: log in, find an event, pick seats, pay and get the tickets', async 
     ).toEqual([...seats].sort());
   });
 
-  await test.step('the seats are taken, and the reservation is in the list', async () => {
-    await page.getByRole('link', { name: 'Your reservations' }).click();
-    await expect(heading(page, 'Your reservations')).toBeVisible();
+  await test.step('the tickets are found again later, from the menu', async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Account menu for/ }).click();
+    await page.getByRole('menuitem', { name: 'Your tickets' }).click();
+    await expect(heading(page, 'Your tickets')).toBeVisible();
+    await page.getByLabel('Event name').fill('chamber');
+    await page.getByLabel('Status').selectOption('Valid');
+    await page.getByRole('button', { name: 'Show tickets' }).click();
+    await expect(page).toHaveURL(/q=chamber&status=VALID/);
+    for (const seat of seats) await expect(page.getByRole('link', { name: seat })).toBeVisible();
     await expectNoSideScroll(page);
+
+    const opened = [];
+    for (const seat of seats) {
+      await page.getByRole('link', { name: seat }).click();
+      await expect(heading(page, 'Your ticket')).toBeVisible();
+      await expect(page.getByRole('img', { name: 'QR code' })).toHaveCount(1);
+      await expectNoSideScroll(page);
+      opened.push((await shownCodes(page))[0]);
+      await page.goBack();
+    }
+    expect(opened.sort()).toEqual([...codes].sort());
+  });
+
+  await test.step('the seats are taken', async () => {
     await openEvent(page, 'Chamber orchestra');
     for (const seat of seats) {
       await expect(page.getByRole('checkbox', { name: new RegExp(`^${seat}, .*, taken$`) })).toBeVisible();

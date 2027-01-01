@@ -13,4 +13,4 @@ export { EVENT_STATUSES, createEventSchemas } from './events.js';
 export { createLayoutSchema, countSeats } from './layout.js';
 export { pageQueryFields } from './pagination.js';
 export { qrCode } from './qr.js';
-export { RESERVATION_STATUSES, createHoldSchema } from './reservations.js';
+export { RESERVATION_STATUSES, TICKET_STATUSES, createHoldSchema } from './reservations.js';

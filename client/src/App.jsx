@@ -13,6 +13,8 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import ReservationPage from './reservations/ReservationPage.jsx';
 import ReservationsPage from './reservations/ReservationsPage.jsx';
 import ThemeToggle from './theme/ThemeToggle.jsx';
+import TicketPage from './tickets/TicketPage.jsx';
+import TicketsPage from './tickets/TicketsPage.jsx';
 
 // Loaded on demand: most visitors never open the organizer and admin pages.
 const ManagedEventsPage = lazy(() => import('./organizer/ManagedEventsPage.jsx'));
@@ -67,6 +69,8 @@ export default function App() {
               <Route path="/reservations" element={<ReservationsPage />} />
               <Route path="/reservations/:id" element={<ReservationPage />} />
               <Route path="/reservations/:id/history" element={<HistoryPage of="reservations" />} />
+              <Route path="/tickets" element={<TicketsPage />} />
+              <Route path="/tickets/:id" element={<TicketPage />} />
               <Route path="/tickets/:id/history" element={<HistoryPage of="tickets" />} />
             </Route>
             <Route element={<RequireRole roles={['ORGANIZER', 'ADMIN']} />}>
