@@ -2,7 +2,8 @@
 import { expect } from '@playwright/test';
 import { PASSWORD } from './settings.js';
 
-export const freeSeats = (page) => page.getByRole('checkbox', { name: /^Stalls, .*, free$/ });
+export const freeSeats = (page, section = 'Stalls') =>
+  page.getByRole('checkbox', { name: new RegExp(`^${section}, .*, free$`) });
 export const heading = (page, name) => page.getByRole('heading', { level: 1, name, exact: true });
 
 /** The seat map may scroll inside its box, the page itself may not (W1.7). */
@@ -22,10 +23,15 @@ export async function logIn(page, email) {
   await expect(page.getByRole('button', { name: /^Account menu for/ })).toBeVisible();
 }
 
-export async function openEvent(page, title) {
+/** Looks for events by name, on the start page. */
+export async function search(page, title) {
   await page.goto('/');
   await page.getByLabel('Event name').fill(title);
   await page.getByRole('button', { name: 'Show events' }).click();
+}
+
+export async function openEvent(page, title) {
+  await search(page, title);
   // Exactly one event left: the filter works, and the others are gone.
   await expect(page.getByText('1 event', { exact: true })).toBeVisible();
   await expectNoSideScroll(page);

@@ -58,8 +58,8 @@ The commands cover all three workspaces.
 npm run test:unit         # no database needed
 npm run test:integration  # needs the database from `npm run db:up`
 npm run test:concurrency  # package CON: races on a real database, about 20 seconds
-npm run test:audit        # package AUD: atomicity, immutability, reconstruction
-npm run test:e2e          # buys tickets in a real browser; needs the database and Google Chrome
+npm run test:audit        # package AUD: atomicity, immutability, reconstruction, faults; about 20 seconds
+npm run test:e2e          # buys and sells tickets in a real browser; needs the database and Google Chrome
 npm test                  # everything except test:e2e
 npm run load              # load test, about two minutes; results in docs/capacity.md
 npm run load:strategies   # compares four ways to lock seats; results in docs/adr/0001
