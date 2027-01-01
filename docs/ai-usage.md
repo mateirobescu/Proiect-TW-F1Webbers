@@ -43,6 +43,12 @@ One case per student: requirement, what the agent contributed, inspection, probl
 - **Outcome:** two browser tests, at desktop and phone width ([slowNetwork.spec.js](../e2e/slowNetwork.spec.js)). In one of them the answer is lost after the seats are held, and the connection breaks during the payment. Trying again gives one checkout and one payment.
 - **What remains:** if the answer is lost while an organizer creates an event, trying again can leave a second draft, which can be deleted.
 
-### Caraenache Stefan
+### Caraenache Stefan: an audit check that missed forgotten entries
 
-*To be written by Stefan.*
+- **Requirement:** FR-U1 and INV-5, every critical change writes its audit entry together with the change ([requirements](requirements.md) §4.8, §8). The weak point is a service that forgets to write one.
+- **Agent contribution:** the agent wrote `npm run audit:check` ([auditCheck.js](../server/src/services/auditCheck.js)), which replays the audit log and compares the result with the stored data. On the demo data it found no differences.
+- **Problem:** finding nothing does not prove that the check works. My tasks also included tests that break things on purpose. They made the services forget each action in turn, and the check missed three: event created, event published and payment succeeded. It looked only at where a story ended. A payment that is later refunded ends as "refunded", with or without the entry that it succeeded.
+- **Correction:** the agent gave the replay a table of which step may follow which ([auditReplay.js](../server/src/domain/auditReplay.js)). A refund, a publication or a confirmation that does not fit what came before is now reported. So is an entry that the application adds a second time.
+- **Inspection:** I checked the command myself. The fault tests check it again with every test run.
+- **Outcome:** the tests now cause 51 faults, and the check finds each one: data changed without an entry, entries altered, removed or invented, and each of the 22 actions forgotten ([auditCheck.test.js](../server/test/audit/auditCheck.test.js)).
+- **What remains:** the check cannot notice somebody who changes the log and the data so that they still match. A test records this limit.
