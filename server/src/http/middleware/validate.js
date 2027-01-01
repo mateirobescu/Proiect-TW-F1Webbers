@@ -1,4 +1,8 @@
+import { z } from 'zod';
 import { AppError } from '../../domain/errors.js';
+
+/** What people type into a search field. PostgreSQL text cannot contain NUL, so refuse it here instead of failing there. */
+export const searchText = z.string().trim().max(100).regex(/^[^\0]*$/, 'Contains an invalid character').optional();
 
 /**
  * Validates the parts of a request (`params`, `query`, `headers`, `body`) with Zod schemas.

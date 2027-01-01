@@ -3,10 +3,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { LAYOUT_TEMPLATES } from '../../domain/layoutTemplates.js';
 import { requireRole } from '../middleware/session.js';
-import { validate } from '../middleware/validate.js';
+import { searchText, validate } from '../middleware/validate.js';
 
-// PostgreSQL text cannot contain NUL, so refuse it here instead of failing there.
-const searchText = z.string().trim().max(100).regex(/^[^\0]*$/, 'Contains an invalid character').optional();
 const instant = z.iso.datetime({ offset: true, error: 'Use an ISO date and time' }).optional();
 
 const publicListQuery = z
