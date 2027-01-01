@@ -303,7 +303,8 @@ function ReservationView({ loaded, refetch }) {
       <Link to="/reservations" className="font-medium text-primary underline underline-offset-4">
         Your reservations
       </Link>
-      <h1 role="status" className="mt-4 font-display text-3xl sm:text-4xl">
+      {/* Announced when it changes. Not `role="status"`: that would replace the role of the heading. */}
+      <h1 aria-live="polite" aria-atomic="true" className="mt-4 font-display text-3xl sm:text-4xl">
         {reservation.status === 'CANCELLED' && !reservation.confirmedAt ? 'Checkout cancelled' : TITLES[reservation.status]}
       </h1>
       <View reservation={reservation} onChange={change} onStale={refetch} />
