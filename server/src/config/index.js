@@ -5,6 +5,7 @@ const positiveInt = (fallback) => z.coerce.number().int().positive().default(fal
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: positiveInt(3000),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DB_POOL_MAX: positiveInt(10),
   SESSION_SECRET: z.string().min(16, 'SESSION_SECRET must be at least 16 characters'),
@@ -40,6 +41,7 @@ export class ConfigError extends Error {
  * @returns {Readonly<{
  *   env: 'development' | 'test' | 'production',
  *   port: number,
+ *   trustProxy: number,
  *   databaseUrl: string,
  *   dbPoolMax: number,
  *   sessionSecret: string,
@@ -77,6 +79,7 @@ export function loadConfig(env = process.env) {
   return Object.freeze({
     env: v.NODE_ENV,
     port: v.PORT,
+    trustProxy: v.TRUST_PROXY,
     databaseUrl: v.DATABASE_URL,
     dbPoolMax: v.DB_POOL_MAX,
     sessionSecret: v.SESSION_SECRET,

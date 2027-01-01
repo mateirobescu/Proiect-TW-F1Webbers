@@ -3,6 +3,12 @@ import argon2 from 'argon2';
 import { Op, UniqueConstraintError } from 'sequelize';
 import { AppError } from '../domain/errors.js';
 
+/**
+ * OWASP's minimum for argon2id. The library's own default takes 64 MB for every login,
+ * so a few at once would fill a small server. Older hashes keep working: each names its cost.
+ */
+const HASHING = { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 };
+
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS', 'Wrong e-mail or password');
 
 /** The only user fields that leave the server for the account's owner. */
@@ -36,7 +42,7 @@ export function createAuthService({ sequelize, models, audit, clock, config }) {
 
   // Verified when the e-mail is unknown, so both failures take equally long.
   let decoyHash;
-  const getDecoyHash = () => (decoyHash ??= argon2.hash(randomBytes(16)));
+  const getDecoyHash = () => (decoyHash ??= argon2.hash(randomBytes(16), HASHING));
 
   return {
     /**
@@ -46,7 +52,7 @@ export function createAuthService({ sequelize, models, audit, clock, config }) {
      * @throws {AppError} `EMAIL_TAKEN`
      */
     async register({ requestId }, { firstName, lastName, email, password }) {
-      const passwordHash = await argon2.hash(password);
+      const passwordHash = await argon2.hash(password, HASHING);
       try {
         return await sequelize.transaction(async (transaction) => {
           const user = await User.create(

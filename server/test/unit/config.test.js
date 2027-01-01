@@ -12,6 +12,7 @@ describe('config', () => {
     expect(config).toMatchObject({
       env: 'development',
       port: 3000,
+      trustProxy: 0,
       holdTtlSeconds: 300,
       maxSeatsPerReservation: 20,
       maxActiveHolds: 2,

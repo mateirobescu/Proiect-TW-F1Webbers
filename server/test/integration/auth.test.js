@@ -224,6 +224,17 @@ describe('FR-A4: rate limits', () => {
     expect(burst.filter((res) => res.status === 429)).toHaveLength(9);
   });
 
+  it('behind a web server, counts per visitor; otherwise ignores the claimed address', async () => {
+    const { email } = await signUp({ app, db });
+    const from = (target, ip, password) => login(target, email, password).set('X-Forwarded-For', ip);
+    for (const [trust, expected] of [['1', 200], ['0', 429]]) {
+      const { app: target } = buildTestApp({ sequelize: db, env: { LOGIN_MAX_FAILURES: '3', TRUST_PROXY: trust } });
+      for (let i = 0; i < 3; i += 1) expect((await from(target, '203.0.113.1', 'wrong')).status).toBe(401);
+      expect((await from(target, '203.0.113.1', PASSWORD)).status).toBe(429);
+      expect((await from(target, '203.0.113.2', PASSWORD)).status).toBe(expected);
+    }
+  });
+
   it('limits one address trying many accounts, and mass sign-ups', async () => {
     const strict = strictApp();
     const guesses = await Promise.all(

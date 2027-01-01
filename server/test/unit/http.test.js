@@ -1,7 +1,12 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config/index.js';
 import { createSequelize } from '../../src/db/sequelize.js';
 import { AppError, ERROR_STATUS } from '../../src/domain/errors.js';
 import { createErrorHandler } from '../../src/http/middleware/errors.js';
@@ -182,5 +187,25 @@ describe('FakeClock', () => {
     expect(clock.now().toISOString()).toBe('2027-01-01T00:01:30.000Z');
     clock.set('2030-06-01T00:00:00.000Z');
     expect(clock.now().getUTCFullYear()).toBe(2030);
+  });
+});
+
+describe('production mode', () => {
+  it('serves the built client: hashed files for a year, the page itself always fresh', async () => {
+    const clientDistDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dist-'));
+    fs.mkdirSync(path.join(clientDistDir, 'assets'));
+    fs.writeFileSync(path.join(clientDistDir, 'index.html'), '<p>app</p>');
+    fs.writeFileSync(path.join(clientDistDir, 'assets', 'index-abc.js'), '1');
+    const config = loadConfig({ DATABASE_URL: 'postgres://unused', SESSION_SECRET: 'x'.repeat(32) });
+    const app = createApp({ config, sequelize: healthyDb, clientDistDir });
+
+    const asset = await request(app).get('/assets/index-abc.js');
+    expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    for (const url of ['/', '/events/1']) {
+      const page = await request(app).get(url);
+      expect(page.text).toBe('<p>app</p>');
+      expect(page.headers['cache-control']).toBe('public, max-age=0');
+    }
+    fs.rmSync(clientDistDir, { recursive: true });
   });
 });

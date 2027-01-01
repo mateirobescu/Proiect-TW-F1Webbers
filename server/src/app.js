@@ -40,6 +40,8 @@ export function createApp({
   const { auditTrail, auth, checkIns, events, reservations, sales, users } = services;
   const app = express();
   app.disable('x-powered-by');
+  // Behind a web server, `req.ip` is the visitor and not the web server. The rate limits need that.
+  app.set('trust proxy', config.trustProxy);
 
   app.use(requestId);
   app.use(helmet());
@@ -62,6 +64,8 @@ export function createApp({
   app.use('/api', notFoundHandler);
 
   if (clientDistDir && fs.existsSync(clientDistDir)) {
+    // Vite puts a hash of the content in these names, so they never change.
+    app.use('/assets', express.static(path.join(clientDistDir, 'assets'), { immutable: true, maxAge: '1y' }));
     app.use(express.static(clientDistDir));
     app.use((req, res, next) => {
       if (req.method !== 'GET') return next();

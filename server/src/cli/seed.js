@@ -8,8 +8,9 @@ import { SystemClock } from '../domain/clock.js';
 import { LAYOUT_TEMPLATES } from '../domain/layoutTemplates.js';
 import { createServices } from '../services/index.js';
 
-/** For local use only; the script refuses to run in production. */
+/** For local use only. In production the script wants a password of its own. */
 const DEMO_PASSWORD = 'demo-password-2027';
+const password = process.env.DEMO_PASSWORD || DEMO_PASSWORD;
 const ACCOUNTS = {
   admin: { firstName: 'Ana', lastName: 'Admin', email: 'admin@example.com', role: 'ADMIN' },
   organizer: { firstName: 'Oana', lastName: 'Organizer', email: 'organizer@example.com', role: 'ORGANIZER' },
@@ -62,8 +63,9 @@ const EVENTS = [
 ];
 
 const config = loadConfig();
-if (config.env === 'production') {
-  console.error('Demo data is not for production.');
+// One of the accounts is an admin, and the password above is public.
+if (config.env === 'production' && (password === DEMO_PASSWORD || password.length < 12)) {
+  console.error('Set DEMO_PASSWORD to a secret of at least 12 characters to add demo data in production.');
   process.exit(1);
 }
 
@@ -74,7 +76,7 @@ const { User } = sequelize.models;
 
 async function ensureAccount({ role, ...account }) {
   if (!(await User.findOne({ where: { email: account.email } }))) {
-    await auth.register({}, { ...account, password: DEMO_PASSWORD });
+    await auth.register({}, { ...account, password });
     if (role === 'ADMIN') await users.grantAdmin(account.email);
   }
   return User.findOne({ where: { email: account.email } });
@@ -103,7 +105,7 @@ try {
   }
   console.log(`Created ${created} of ${EVENTS.length} demo events.`);
   console.log(`Demo accounts: ${Object.values(ACCOUNTS).map(({ email }) => email).join(', ')}`);
-  console.log('Their password is DEMO_PASSWORD in server/src/cli/seed.js.');
+  console.log(`Their password is ${process.env.DEMO_PASSWORD ? 'the one you set' : 'in server/src/cli/seed.js'}.`);
 } finally {
   await sequelize.close();
 }
