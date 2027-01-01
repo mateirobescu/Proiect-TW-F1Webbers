@@ -180,6 +180,19 @@ Each run records: scenario id, parallelism, repetitions, outcome counts, and any
 
 All eight are in `server/test/audit/aud.test.js` (`npm run test:audit`). `reconstructTimeline` is in `server/test/helpers/timeline.js`; it also fails when an entry does not continue from the state the entries before it left.
 
+**The audit check** (`npm run audit:check`, [auditCheck.js](../server/src/services/auditCheck.js)) does this for a whole database: it replays the entries of every reservation, event and account, and compares where they end with what is stored. It lists the differences and ends with exit code 1 if there are any.
+
+**Fault tests** ([auditCheck.test.js](../server/test/audit/auditCheck.test.js), also in `npm run test:audit`) prove that the check can fail. They fill a database of their own (`tickets_test_demo`) with the demo data, where the check must find nothing. Then each of these must be found:
+
+| Fault | Cases |
+| :-- | :-- |
+| Data changed without an entry, for example a cancelled reservation, a changed amount, a ticket made unused again, a new admin | 14 |
+| The log changed by the owner of the tables: entries removed or altered | 9 |
+| Entries invented by the application itself, which may add but not change | 5 |
+| A service that forgets to write an entry, once for each of the 20 actions of FR-U1 | 20 |
+
+Two controls keep them honest: with nothing forgotten nothing is found, and a reservation that was removed together with all its entries is *not* found, which is the documented limit.
+
 Honest limit to document: a database superuser can still alter audit rows, so the log is tamper-resistant against the application, not tamper-proof.
 
 ## 8. End-to-end (Playwright)
@@ -210,7 +223,7 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 
 | Code | Statements | Branches | Tests |
 | :-- | --: | --: | :-- |
-| **Server** (`server/src`) | **98.4 %** (1181 of 1200) | **95.6 %** (518 of 542) | 313 |
+| **Server** (`server/src`) | **98.9 %** (1314 of 1329) | **95.9 %** (607 of 633) | 381 |
 | Shared rules (`shared/src`) | 98.8 % (79 of 80) | 85.3 % (29 of 34) | 36 |
 | Browser code (`client/src`) | 12.1 % (156 of 1286) | 7.7 % (81 of 1047) | 23 |
 
@@ -226,11 +239,11 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 | `src/db/migrations/**` | Every run with a database applies them, but before the tests and in another process, where the tool cannot see them. `integration/schema.test.js` checks the result: constraints, indexes and rights. |
 | `src/db/cli.js` | Reads the command (`up`, `down`, `status`) and calls the migration runner. |
 | `src/server.js` | Connects tested parts and starts listening. Every end-to-end run starts it. |
-| `src/cli/**` | `seed.js` and `grantAdmin.js` only call services that have tests. Every end-to-end run starts `seed.js`. |
+| `src/cli/**` | `seed.js`, `grantAdmin.js` and `auditCheck.js` only call services that have tests. What `seed.js` adds (`demoData.js`) has tests too (`audit/auditCheck.test.js`), and every end-to-end run starts it. |
 
-Of what is counted, 19 statements never ran:
+Of what is counted, 15 statements never ran:
 
-- **5** run only in the process that prepares the database (`db/migrate.js`), or are its `down`.
+- **1** is the `down` of a migration (`db/migrate.js`).
 - **7** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (3), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
 - **7** are ordinary: confirming or cancelling a reservation that does not exist, the successful answer of `GET /layout-templates`, publishing a draft after the capacity limit was lowered (2), the real clock, which tests replace, a refund while the provider is unreachable, and other methods than `GET` on a page address.
 

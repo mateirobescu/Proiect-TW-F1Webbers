@@ -68,13 +68,15 @@ npm run test:audit
 
 Result on 2026-12-27: 26 of 26 tests pass in about 3 seconds (macOS, Node 26, PostgreSQL 17 in Docker).
 
+**The whole log against the data, added on 2027-01-01:** `npm run audit:check` replays the entries of every reservation, event and account and compares the end with the tables. On the demo data (200 reservations, 1,491 entries) it finds nothing and takes well under a second. [auditCheck.test.js](../../server/test/audit/auditCheck.test.js) then causes 48 faults, and each is found: 14 changes of data without an entry, 9 entries removed or altered by the owner, 5 invented ones, and each of the 20 actions forgotten by its service. With these the suite has 79 tests and takes about 18 seconds.
+
 **Negative control**, done by hand on the same day: three faults were put into the services one at a time, and the suite failed each time. Entry written outside the transaction: AUD-2 fails. Cancelled tickets not recorded: AUD-1 and AUD-5 fail. History readable by everybody: AUD-6 fails.
 
 ## Limitations
 
-- **Tamper-resistant against the application, not tamper-proof.** `app_owner` and superusers can change or delete entries, and nothing would detect it.
-- The runtime role can still **add** false entries, including with a chosen `id` or `occurred_at`. Column-level `INSERT` grants could narrow this; not done.
-- Completeness depends on the service calling `audit.record`. AUD-1 is the guard.
+- **Tamper-resistant against the application, not tamper-proof.** `app_owner` and superusers can change or delete entries. `npm run audit:check` detects that when log and data no longer fit together, and only when somebody runs it. It does not detect a change made in both places, a changed time, or a removed refusal: nothing in the tables says that those existed. A hash chain would detect these too.
+- The runtime role can still **add** false entries, including with a chosen `id` or `occurred_at`. The check finds those that claim a change, not invented refusals. Column-level `INSERT` grants could narrow this; not done.
+- Completeness depends on the service calling `audit.record`. AUD-1 and the audit check are the guards.
 - If the process dies between a rollback and the write of its rejection entry, that entry is lost.
 - Gaps in `id` are normal (rolled-back inserts) and prove nothing either way.
 - Who may read a history is checked against the live reservation and event, and names of people are looked up in `users`. The log itself stores ids only, so a name shown is the present one.

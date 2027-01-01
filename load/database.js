@@ -6,7 +6,9 @@ export const SEED_DATABASE = 'tickets_load_seed';
 export const RUN_DATABASE = 'tickets_load';
 /** The end-to-end tests start from an empty one every time. */
 export const E2E_DATABASE = 'tickets_e2e';
-const OURS = [SEED_DATABASE, RUN_DATABASE, E2E_DATABASE];
+/** The tests of the demo data and of the audit check look at a whole database. */
+export const DEMO_TEST_DATABASE = 'tickets_test_demo';
+const OURS = [SEED_DATABASE, RUN_DATABASE, E2E_DATABASE, DEMO_TEST_DATABASE];
 
 /** The address of `database` on the server that `variable` points to. Only a local server is accepted. */
 export function urlOf(variable, database) {

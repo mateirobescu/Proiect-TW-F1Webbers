@@ -21,5 +21,7 @@ export function getTestEnv() {
     DATABASE_URL: pick('TEST_DATABASE_URL') ?? '',
     TEST_DATABASE_URL: pick('TEST_DATABASE_URL') ?? '',
     TEST_DATABASE_OWNER_URL: pick('TEST_DATABASE_OWNER_URL') ?? '',
+    // For tests that make a database of their own (load/database.js).
+    DATABASE_OWNER_URL: pick('TEST_DATABASE_OWNER_URL') ?? '',
   };
 }
