@@ -88,6 +88,14 @@ For the demo accounts and events, choose a new password. The one in the source c
 read -rs DEMO_PASSWORD && export DEMO_PASSWORD && docker compose exec -e DEMO_PASSWORD -e TZ=Europe/Bucharest tickets node server/src/cli/seed.js
 ```
 
+This adds 50 events, 200 reservations and 45 accounts. Their dates count from today, so do it shortly before you need them. Events that exist already, by their title, stay as they are, and so do accounts with their passwords.
+
+To compare the audit log with the data, at any time:
+
+```bash
+docker compose exec tickets node server/src/cli/auditCheck.js
+```
+
 ## Backup
 
 ```bash

@@ -12,6 +12,7 @@
     "migrate:status": "node --env-file-if-exists=../.env src/db/cli.js status",
     "migrate:test": "node --env-file-if-exists=../.env src/db/cli.js up --test",
     "admin:grant": "node --env-file-if-exists=../.env src/cli/grantAdmin.js",
+    "audit:check": "node --env-file-if-exists=../.env src/cli/auditCheck.js",
     "seed": "node --env-file-if-exists=../.env src/cli/seed.js",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
