@@ -125,7 +125,7 @@ describe('FR-C1: checking tickets at the entrance', () => {
   });
 });
 
-describe('INV-8: a used ticket cannot be given back', () => {
+describe('FR-C2, INV-8: a used ticket cannot be given back', () => {
   it('neither by its owner nor by the organizer; only with the whole event', async () => {
     const event = await makeEvent(organizer.agent);
     const user = await signUp({ app, db });

@@ -159,7 +159,7 @@ describe('AUD-2: a change and its entry are stored together or not at all', () =
   });
 });
 
-it('AUD-3: refused attempts stay on record with the reason and the actor', async () => {
+it('AUD-3, FR-U3: refused attempts stay on record with the reason and the actor', async () => {
   const [user, stranger] = [await newUser(), await newUser()];
   const event = await makeEvent(organizer.agent);
   const late = await held(user, event);
@@ -183,7 +183,7 @@ it('AUD-3: refused attempts stay on record with the reason and the actor', async
   }
 });
 
-describe('AUD-4: nobody can change the log', () => {
+describe('AUD-4, FR-U4: nobody can change the log', () => {
   it.each([
     [`UPDATE audit_log SET outcome = 'SUCCESS'`],
     ['DELETE FROM audit_log'],
@@ -211,7 +211,7 @@ describe('AUD-4: nobody can change the log', () => {
   });
 });
 
-describe('AUD-5: the log alone tells what happened', () => {
+describe('AUD-5, FR-U5: the log alone tells what happened', () => {
   it('W4.2: hold, confirm, cancel', async () => {
     const user = await newUser({ firstName: 'Ana', lastName: 'Pop' });
     const event = await makeEvent(organizer.agent);

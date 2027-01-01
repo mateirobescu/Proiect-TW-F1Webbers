@@ -1,22 +1,20 @@
 # Test Plan — Event Ticketing and Reservations
 
 > Course: Web Technologies 2026–2027 · Team: F1Webbers
-> Milestone: **M1 — Analysis/design** · Status: **Draft v0.1 — for team review**
+> Written for M1, kept up to date since · Describes the tests as of 2027-01-01
 > Inputs: [`requirements.md`](requirements.md) (FR-*, INV-*, W*.*), [`architecture.md`](architecture.md) (design, §10 testing architecture), general spec §4 and packages CON + AUD
-
-Commands and file names below are the **planned** layout; they become real when the skeleton is created.
 
 ---
 
 ## 1. Goals
 
-1. Prove every **business invariant** (INV-1…INV-7) at the database boundary, not only through the UI.
+1. Prove every **business invariant** (INV-1…INV-8) at the database boundary, not only through the UI.
 2. Cover every **workflow acceptance row** (W1.1 … W4.3) with an automated test.
 3. Provide **reproducible evidence** for both packages: CON (concurrency) and AUD (audit and reconstruction).
 4. Meet the coverage targets (**≥ 70 % statements, ≥ 60 % branches**, backend application code) and honestly list what stays untested.
 5. Keep tests deterministic: no wall-clock sleeps, fixed seed data, injected clock, mock payment provider.
 
-Out of scope for automated tests: visual polish, real Stripe calls, real email, cross-browser matrix (manual smoke only).
+Out of scope for automated tests: visual polish, real email, cross-browser matrix (manual smoke only).
 
 ## 2. Test pyramid and tooling
 
@@ -30,24 +28,24 @@ Out of scope for automated tests: visual polish, real Stripe calls, real email, 
 | End-to-end | `e2e/` | Playwright | full stack | workflow W1 in a browser, plus a two-user seat contention smoke |
 | Load | `load/` | plain Node script | full stack | capacity (see §9, `docs/capacity.md`) |
 
-Planned scripts (root `package.json`): `test`, `test:unit`, `test:integration`, `test:concurrency`, `test:audit`, `test:e2e`, `test:coverage`, `load`.
+The scripts are in the root `package.json`; the README lists them.
 
 ### 2.1 Test database
-- A dedicated PostgreSQL database (`tickets_test`) from the same `docker-compose` service as development; never the dev database.
-- **Template database:** a global setup migrates once (as `app_owner`) into `tickets_test_template`; each test file (or worker) clones it with `CREATE DATABASE … TEMPLATE …`. This gives isolation without per-test truncation.
-- **Why not truncate:** the runtime role cannot delete from or truncate `audit_log` (INV-5), and truncating as the owner between tests would not isolate files that share a database. Cloning avoids both problems.
-- The API under test connects as **`app_runtime`**, so permission tests are real. Migration/setup helpers use `app_owner`. Raw-SQL assertions use a read-only helper connection.
-- Each test creates its own users, event and layout through factories; tests never depend on each other’s rows.
+- A dedicated PostgreSQL database (`tickets_test`) in the same container as development; never the development database.
+- A global setup migrates it once per run as `app_owner` and empties all tables except `audit_log`, which has no foreign keys. The files then share it and run one after another.
+- Tests do not empty tables in between. Each one creates its own users, events and layouts and looks only at their rows, so tests never depend on each other.
+- Tests that need a whole database for themselves make one: the audit check (`tickets_test_demo`), the end-to-end tests (`tickets_e2e`), the demonstration and the load test.
+- The API under test connects as **`app_runtime`**, so permission tests are real. Only migrations and the faults that an owner could cause use `app_owner`.
 
 ### 2.2 Determinism helpers (`server/test/helpers/`)
 - `FakeClock` injected into the app (architecture §3.4): `advance(seconds)`, `set(iso)`. Short `HOLD_TTL` where real time is unavoidable.
-- `MockPaymentProvider` scriptable per test: `succeed`, `decline`, `timeout`, `delay(ms)`, `duplicate`, `failRefund`; records all calls.
-- Factories: `makeUser(role)`, `makeEvent({ layout })` (published, with materialized seats), `login(user)` (returns an authenticated agent with cookie), small named layouts (`tinyLayout`, `oneSection(n)`).
-- `assertInvariants(db)`: runs the invariant queries in §6.1; called in `afterEach` of every integration and CON/AUD test so a violation anywhere fails the suite.
-- `reconstructTimeline(db, target)`: rebuilds a history **from `audit_log` rows only** (used by AUD tests).
+- The mock payment provider: `payments.next(…)` sets how the next calls behave, one each: decline, unreachable, no answer after the charge, or something that happens meanwhile. It remembers every charge and refund.
+- Factories: `signUp({ role })` (returns an agent that is logged in), `makeEvent` (published, with its seats), `makeActors` and `publishEvent` for the races, and the small layouts `tinyLayout` and `oneRow(n)`.
+- `assertInvariants(db, eventId)`: runs the invariant queries in §6.1. Tests that change reservations call it at the end, the races after every round, and the load test over the whole database.
+- `reconstructTimeline(db, reservationId)`: rebuilds a history **from `audit_log` rows only** (used by the AUD tests).
 
 ### 2.3 Naming and traceability
-Every test name starts with the id it verifies, e.g. `INV-1: …`, `W1.2b: …`, `FR-A4: …`, `CON-2: …`, `AUD-5: …`, so `spec-check` and reviewers can grep from requirement to test. A requirement without a matching test name is a gap.
+The name of a test or of its group starts with the id it verifies, e.g. `INV-1: …`, `W1.2b: …`, `FR-A4: …`, `CON-2: …`, `AUD-5: …`, so `spec-check` and reviewers can grep from requirement to test. A requirement without a matching test name is a gap.
 
 ## 3. Traceability matrix
 
@@ -210,13 +208,13 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 **Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. For W1.7, five changes each made the right test fail: no time limit, a limit of 10 seconds, nothing shown during the login check, a new idempotency key for every attempt, and a "Try again" that does not load the seats. For E2E-3, a public list with drafts in it and a ticket that works twice each made it fail at the right step. For FR-M4, leaving out the second check or its lock made the race test fail; the first version of that test did not notice, because it sent its requests too late. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
 
-## 9. Repetition, flakiness and CI
+## 9. Repetition and flakiness
 
-- Race tests (CON-3, CON-5, CON-8, CON-9) run **N = 20 iterations** locally (environment variable `CON_REPEAT`, default 20) and at least 5 in CI; any failure is a real bug until proven otherwise.
+- Race tests (CON-3, CON-5, CON-8, CON-9) run **N = 20 iterations** (environment variable `CON_REPEAT`, default 20); any failure is a real bug until proven otherwise.
 - No arbitrary `sleep`; use `FakeClock`, awaiting promises, or polling with a bounded timeout.
-- Fixed random seeds for generated data; tests print their seed on failure.
+- Fixed random seeds for generated data.
 - Quarantine policy: a flaky test is fixed or deleted within the milestone, never silently retried.
-- **CI (optional but planned):** GitHub Actions with a PostgreSQL service — lint, unit, integration, CON, AUD, coverage on every pull request; E2E on `main` or manual trigger.
+- There is no continuous integration: the suite runs on our own computer (§10.3).
 
 ## 10. Coverage and what is not tested
 
@@ -265,13 +263,13 @@ The branches that never ran are these cases too, and fallback values.
 | **Stripe** | Its rules can change, and the automatic tests use a stand-in for it. Cards that need 3D Secure are refused, and there are no webhooks. | Low with test keys, high with real money | `npm run test:stripe` runs the same 8 cases on the real Stripe in test mode, in about 5 seconds: all passed on 2027-01-01. Tried by hand in a browser the same day: a declined card, a 3D Secure card, a payment with Enter, a refund, the phone width, both themes, and Stripe unreachable. The server refuses live keys (tested). |
 | **Database outage** | The server stops, or does not recover. | Low | Tried by hand: with the database gone for 15 seconds, requests answered `500` and the health check `503`. The next request after it came back worked, without a restart. Only the health check has a test. |
 | **Several servers at once** | Clocks that differ move the end of a checkout. Login and checkout limits are counted per process, so each server would allow the full number. | Low: we run one | Seats stay safe, because the database guards them (INV-1). Needs shared counters and the clock of the database before a second server starts. |
-| **Undoing a migration** | `down` fails when we need it. | Low | Tried by hand on an empty database: all seven undone and applied again, with the same number of columns, indexes, constraints and rights. Undoing them deletes data, so on the server a copy of the database is the way back. |
+| **Undoing a migration** | `down` fails when we need it. | Low | Tried by hand on an empty database: all eight undone and applied again, with exactly the same columns, indexes, constraints and rights. Undoing them deletes data, so on the server a copy of the database is the way back. |
 | **The deployment** | The script or the container fails, and the site is down. | Low | `deploy/deploy.sh` waits until the app reports healthy, which is its only check. Open the site after each run. |
 | **A new endpoint without an access check** | Somebody reads or changes what is not theirs. | Low today | Every endpoint that needs a login is tested without one. Nothing forces the next one to be: that is up to review. |
 
 **Found and fixed while writing this table:** the page had no time limit, so a server that never answered left the button spinning forever, and pages that need a login stayed empty during the login check. Both were part of W1.7, and both have a test now.
 
-**No continuous integration:** all of this runs only when one of us starts it. The plan for it is in §9.
+**No continuous integration:** all of this runs only when one of us starts it. A workflow on GitHub with a PostgreSQL service would close it.
 
 ## 11. Test data and demo scenario
 
@@ -293,6 +291,6 @@ The branches that never ran are these cases too, and fallback values.
 
 ## 14. Open points
 
-- Final choice of lint/format setup and whether CI runs on every push or only on pull requests.
-- Whether frontend component tests stay "light" or are expanded if coverage of the SeatMap logic is low.
-- Whether a throwaway negative-control run (§6.3) is automated or documented as a manual experiment.
+- There is no linter and no continuous integration (§10.3). Both are optional for the course.
+- The components of the browser code have no unit tests; the end-to-end tests cover the main pages (§10.3).
+- The negative controls of §6.3 are done by hand. Those of the audit log run with every test run (§7).

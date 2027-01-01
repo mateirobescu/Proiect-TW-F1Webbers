@@ -1,8 +1,8 @@
 # Capacity
 
-How much load the application takes, measured on 2026-12-27. The objectives come from [requirements](requirements.md) §9.5.
+How much load the application takes, measured on 2027-01-01 with the finished application. The objectives come from [requirements](requirements.md) §9.5.
 
-**In short:** one API process with one database serves **about 200 actions per second** well within the objectives, and 300 as long as the computer is not busy with other things. The limit is the CPU of the database. The middle load level (50 clients that never pause) sits **right at the objective** for browsing, not safely below it. No request failed and no seat was sold twice at any level.
+**In short:** one API process with one database serves **about 200 actions per second** well within the objectives, and up to 300 with less to spare. The limit is the CPU of the database. The middle load level (50 clients that never pause) meets all objectives, but for browsing **only by about a tenth**, and on a busier computer it missed that one. No request failed and no seat was sold twice at any level.
 
 ## How to repeat it
 
@@ -34,26 +34,28 @@ The generator is a small Node program without dependencies instead of k6 or Arti
 
 ## Results
 
-p95 in milliseconds. "Refused" are the expected 409 answers; errors would be everything else that is not a success.
+Times in milliseconds. "Refused" are the expected 409 answers; errors would be everything else that is not a success.
 
 | Clients | Actions/s | Browse p50 / p95 | Event p50 / p95 | Hold p50 / p95 | Confirm p50 / p95 | Refused | Errors | API CPU | Database CPU (of 200 %) |
 | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| 10 | 300 | 16 / 191 | 13 / 29 | 37 / 68 | 47 / 82 | 8 | 0 | 39 % | 172 % |
-| 50 | 234 | 123 / **348** | 222 / 397 | 355 / 628 | 467 / 774 | 8 | 0 | 33 % | 167 % |
-| 100 | 318 | 202 / 370 | 390 / 498 | 605 / 743 | 787 / 910 | 22 | 0 | 43 % | 172 % |
+| 10 | 330 | 14 / 177 | 13 / 24 | 34 / 51 | 42 / 67 | 11 | 0 | 38 % | 175 % |
+| 50 | 339 | 92 / 260 | 163 / 231 | 265 / 358 | 349 / 435 | 16 | 0 | 39 % | 178 % |
+| 100 | 320 | 202 / 369 | 385 / 469 | 592 / 685 | 764 / 898 | 23 | 0 | 37 % | 176 % |
 
-Memory: 140 to 150 MB for the API, 175 MB for the database (without the file cache).
+Memory: 160 to 190 MB for the API, 175 MB for the database (without the file cache).
 
-Between 10 and 100 clients the throughput stays the same and only the waiting grows: the system is already full with 10. The differences in actions per second between the levels are noise from the busy desktop.
+Between 10 and 100 clients the throughput stays the same and only the waiting grows: the system is already full with 10. The objectives are set for the middle level. 100 clients miss them: browsing and confirming take longer than allowed.
 
-**The middle level against the objectives**, five runs with the same code:
+**The middle level against the objectives**, five runs on each day:
 
-| Objective | Limit | Measured | |
-| :-- | --: | :-- | :-- |
-| Browse p95 | 300 ms | 283, 299, 339, 348, 395 ms | borderline: met in 2 of 5 |
-| Hold p95 | 800 ms | 489 to 729 ms | met |
-| Confirm p95 | 800 ms | 584 to 774 ms, once 1,132 ms | met in 4 of 5 |
-| Unexpected errors | 1 % | 0 % | met |
+| Objective | Limit | 2027-01-01 | | 2026-12-27 |
+| :-- | --: | :-- | :-- | :-- |
+| Browse p95 | 300 ms | 260 to 268 ms | met in 5 of 5 | 283 to 395 ms, met in 2 of 5 |
+| Hold p95 | 800 ms | 350 to 401 ms | met in 5 of 5 | 489 to 729 ms, met in 5 of 5 |
+| Confirm p95 | 800 ms | 435 to 522 ms | met in 5 of 5 | 584 to 1,132 ms, met in 4 of 5 |
+| Unexpected errors | 1 % | 0 % | met | 0 % |
+
+Nothing was made faster between the two days. We think that the computer was busier on the first, because it was also used for other things. So these objectives are met with little to spare.
 
 ## Sustainable capacity
 
@@ -61,19 +63,19 @@ Here actions start at a fixed rate, whether or not earlier ones are done. Time s
 
 | Wanted per second | Reached | Browse p95 | Hold p95 | Confirm p95 | Database CPU | Objectives |
 | --: | --: | --: | --: | --: | --: | :-- |
-| 200 | 200 | 52 | 46 | 50 | 107 % | met |
-| 250 | 243 | 178 | 420 | 142 | 135 % | met |
-| 300 | 299 | 113 | 97 | 114 | 153 % | met |
-| 350 | 306 | 894 | 2,469 | 2,953 | 174 % | missed |
+| 200 | 200 | 49 | 34 | 33 | 101 % | met |
+| 250 | 250 | 59 | 53 | 70 | 126 % | met |
+| 300 | 299 | 94 | 55 | 71 | 152 % | met |
+| 350 | 343 | 231 | 564 | 681 | 171 % | met, but falling behind |
 
-Above 300 the queue only grows. We count on **200 per second**: there the database has almost half of its CPU left for busier moments.
+Times are p95 in milliseconds. At 350 the system no longer keeps up, and the queue grows: on 2026-12-27 it reached 306 and waited up to 3 seconds. We count on **200 per second**: there the database has almost half of its CPU left for busier moments.
 
 ## The bottleneck
 
-**The CPU of the database.** It uses 170 to 175 % of its 200 %, while the API process is at about 40 % of one core. The other suspects of the requirements were checked:
+**The CPU of the database.** It uses 175 to 178 % of its 200 % at every level, while the API process is at about 40 % of one core. The other suspects of the requirements were checked:
 
 - **Row locks:** at most 0.1 connections were waiting for a lock on average, although holds went mostly to the popular events.
-- **Connection pool:** 5, 10 and 20 connections gave 207, 222 and 248 actions/s with 50 clients. That is within the noise (the same code reached 222 to 286), so the pool stays at 10 (`DB_POOL_MAX`).
+- **Connection pool:** 5, 10 and 20 connections gave 207, 222 and 248 actions/s with 50 clients on 2026-12-27. That is within the noise of that day (the same code reached 222 to 286), so the pool stays at 10 (`DB_POOL_MAX`).
 - **Sweeper:** it ran in every level with holds to expire, and the objectives for fixed rates were met meanwhile. Its share was not measured separately.
 
 ### What the test found and we fixed
@@ -95,11 +97,11 @@ The first measurement missed the objectives at every level. The query plans show
 | 50 | 79 → 234 | 1,405 → 348 | 1,443 → 628 | 1,792 → 774 |
 | 100 | 85 → 318 | 1,676 → 370 | 2,723 → 743 | 3,857 → 910 |
 
-Same data, same actions, same settings, a few minutes apart.
+Same data, same actions, same settings, a few minutes apart, on 2026-12-27.
 
 ### What would help next
 
-- Store the number of seats and the lowest and highest price with the event when it is published. The list now adds them up from the seat rows each time, for all events when it sorts by price. This should bring the middle level safely below its objective.
+- Store the number of seats and the lowest and highest price with the event when it is published. The list now adds them up from the seat rows each time, for all events when it sorts by price. This should move the middle level well below its objective. Not built, because the objective is met and the numbers would have to be kept in step with the seats.
 - Give the database more than 2 CPUs.
 - A second API process would not help yet. It would also need shared rate limits, because the counters live in the process.
 
@@ -113,4 +115,4 @@ The invariants of [testing.md](testing.md) §6.1 are checked over the whole data
 - API, database and generator share one computer that was also used for other things. Repeated runs differ by up to 30 %.
 - The numbers describe this machine and must not be compared with those of other computers.
 
-The raw results are in [load/results](../load/results): `before`, `after`, `repeated` (the middle level three more times), `rate` and `pool-5`, `pool-10`, `pool-20`.
+The raw results are in [load/results](../load/results). From 2027-01-01: `final`, `final-repeated` (the middle level four more times) and `final-rate`. From 2026-12-27: `before`, `after`, `repeated`, `rate` and `pool-5`, `pool-10`, `pool-20`.

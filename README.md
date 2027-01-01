@@ -2,13 +2,13 @@
 
 Event Ticketing and Reservations: organizers publish events, attendees temporarily hold and then confirm seats. Course project for Web Technologies (2026–2027). Mandatory packages: **CON** (concurrency) and **AUD** (auditability).
 
-### Membri echipei:
+### Team
 - Buzatu Mihai-Florian
 - Caraenache Stefan
 - Robescu Matei-Gabriel
 
 ## Documentation
-- [Course specs](docs/specs/) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) · [Test plan](docs/testing.md) · [Demonstration](docs/demo.md) · [Design guide](DESIGN.md)
+- [Course specs](docs/specs/) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) · [Test plan](docs/testing.md) · [Capacity](docs/capacity.md) · [Packages CON and AUD](docs/packages/) · [Use of AI](docs/ai-usage.md) · [Deployment](docs/deployment.md) · [Demonstration](docs/demo.md) · [Design guide](DESIGN.md)
 
 ## Stack
 Node.js (ES modules, plain JavaScript) · Express 5 · Sequelize + PostgreSQL · React + Vite + React Router · Tailwind CSS + shadcn/ui · Zod (shared schemas) · argon2, helmet, express-rate-limit, cookie, PDFKit, uqr · Vitest.

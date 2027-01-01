@@ -1,10 +1,10 @@
 # Requirements — Event Ticketing and Reservations
 
 > Course: Web Technologies 2026–2027 · Team: F1Webbers
-> Milestone: **M1 — Analysis/design** · Status: **Draft v0.2 — for team review**
+> Written for M1, kept up to date since · Describes the application as of 2027-01-01
 > Topic sheet: [`specs/topic-event-ticketing.md`](specs/topic-event-ticketing.md) · Packages: **CON** + **AUD**
 
-Decisions D1–D7 were discussed on 2026-11-19; section 11 records what is settled and what is still open.
+Section 11 records the decisions D1–D7.
 
 ---
 
@@ -13,7 +13,7 @@ Decisions D1–D7 were discussed on 2026-11-19; section 11 records what is settl
 Organizers publish events with limited seating. Attendees browse events, **temporarily hold** seats, then **confirm** (pay) within a time limit, receiving tickets. Unconfirmed holds **expire** and release the seats. Admins oversee the system. Every critical change is recorded in an audit trail from which any ticket's lifecycle can be reconstructed.
 
 **In scope:** events with seat layouts and a seat map, holds with expiration, confirmation, cancellation, tickets, administration, audit trail, payment integration (mock provider + Stripe test mode).
-**Out of scope:** real-money payments, email delivery, public hosting.
+**Out of scope:** real-money payments, email delivery. Public hosting is not required; the application also runs on a small server of ours ([deployment.md](deployment.md)).
 
 ## 2. Actors and roles
 
@@ -111,8 +111,8 @@ Example:
 
 ### W1 — Attendee holds and confirms seats
 1. Attendee logs in, filters events (e.g. "available only, next 30 days, sort by date").
-2. Opens an event, selects quantity, clicks **Hold seats**.
-3. Sees a countdown to `expires_at`, clicks **Confirm & pay**.
+2. Opens an event, picks seats on the map (or a number of places in a section), clicks **Checkout**. This starts the hold.
+3. Sees a countdown to `expires_at` and pays.
 4. Sees confirmation and the issued tickets.
 
 | # | Given | When | Then |
@@ -179,7 +179,7 @@ Terminal states: `EXPIRED`, `CANCELLED`. Anything not drawn is rejected with `40
 
 Payments go through a **payment-provider interface** (`createPayment`, `refund`) with an explicit contract (amount, reservation id, idempotency key, and a card token if the provider has a card form → `SUCCEEDED` / `FAILED`) and two adapters:
 
-- **Mock provider (default):** local, deterministic, configurable to delay, fail, time out or return duplicates. Used by all automated tests, CI and load tests, so the project is fully reproducible with no accounts or keys.
+- **Mock provider (default):** local, deterministic, configurable to delay, fail, time out or return duplicates. Used by all automated tests and load tests, so the project is fully reproducible with no accounts or keys.
 - **Stripe test-mode adapter (opt-in):** enabled by environment variables (`PAYMENT_PROVIDER=stripe`, Stripe test keys). Test mode only, never real money: the server refuses to start with live keys. Keys are never committed. The buyer types the card into a form of Stripe, so card numbers never reach our server.
 
 The main app calls the provider with a timeout. A payment failure leaves the reservation `HELD` (until expiry) and is audited. A payment that succeeds after the hold ran out is refunded automatically and audited. Only cards are accepted, and only those that Stripe can charge at once: a card that needs a confirmation by the bank (3D Secure) is refused with an explanation. So no `PAYMENT_PENDING` state and no webhook is needed (see D2).
@@ -218,7 +218,8 @@ The main app calls the provider with a timeout. A payment failure leaves the res
 - **AUD tests:** full ticket lifecycle reconstruction from audit rows only; attempts to modify/delete audit rows (API and DB level) fail.
 - Backend coverage targets: ≥ 70% statements, ≥ 60% branches; exclusions documented.
 
-### 9.5 Performance and capacity (general spec §5) — **assumptions, to be validated**
+### 9.5 Performance and capacity (general spec §5)
+Assumptions made before the first measurement; the results are in [capacity.md](capacity.md).
 - Seed data: 50 events, 200 reservations for the demo; for load tests ~1,000 events and ~50,000 reservations.
 - Workload mix: 70% event browsing, 15% event detail, 10% hold, 4% confirm, 1% cancel.
 - Three load levels (e.g., 10 / 50 / 100 virtual users) with a script (built in plain Node, see [capacity.md](capacity.md)).
@@ -236,12 +237,12 @@ Locally validated QR codes on tickets. **Built:** tickets carry the QR code (FR-
 | ID | Topic | Status | Decision / current default |
 | :-- | :-- | :-- | :-- |
 | **D1** | Seats | **Decided** | Seat rows materialized from a JSON **seat layout** (predefined templates + custom JSON), rendered as a seat map by the SPA (section 4.9). `STANDING` zones are included. |
-| **D2** | External integration | **Decided** | Payment-provider interface with a **mock** adapter (default, used by tests/CI/load tests) and an opt-in **Stripe test-mode** adapter (section 7). No `PAYMENT_PENDING` state: the server confirms the payment itself and refuses cards that need 3D Secure. Real money would need that state and webhooks. |
+| **D2** | External integration | **Decided** | Payment-provider interface with a **mock** adapter (default, used by tests and load tests) and an opt-in **Stripe test-mode** adapter (section 7). No `PAYMENT_PENDING` state: the server confirms the payment itself and refuses cards that need 3D Secure. Real money would need that state and webhooks. |
 | **D3** | Sessions | **Decided (for now)** | **Server-side session** stored in the database, referenced by an httpOnly cookie. JWT only if a need appears. |
 | **D4** | Hold expiry | **Decided** | **Lazy `expires_at` check inside every guarded write + periodic sweeper** (~10 s), so correctness never depends on the sweeper. |
 | **D5** | Database and concurrency | **Decided** (instructor approved) | **PostgreSQL** via Sequelize (row locks, partial unique indexes, `REVOKE UPDATE/DELETE` on the audit table), run with `docker-compose`. Instructor approval obtained, as the spec requires for a database other than SQLite; the CON ADR documents SQLite as the rejected alternative. |
 | **D6** | Audit actor for expiry | **Decided** | Dedicated `system` actor, no user id. |
-| **D7** | Default parameters | **Placeholder** | `HOLD_TTL`=5 min, `MAX_SEATS_PER_RESERVATION`=20, `MAX_ACTIVE_HOLDS`=2, `CANCEL_CUTOFF`=24 h, `MAX_CAPACITY`=5,000. All environment variables; tune later. |
+| **D7** | Default parameters | **In use** | `HOLD_TTL`=5 min, `MAX_SEATS_PER_RESERVATION`=20, `MAX_ACTIVE_HOLDS`=2, `CANCEL_CUTOFF`=24 h, `MAX_CAPACITY`=5,000. All environment variables. |
 
 ## 12. Traceability to course requirements
 

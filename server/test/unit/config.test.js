@@ -23,7 +23,7 @@ describe('config', () => {
     });
   });
 
-  it('coerces numeric environment strings', () => {
+  it('FR-R7: reads numbers such as the length of a hold from the environment', () => {
     expect(loadConfig({ ...base, PORT: '8080', HOLD_TTL_SECONDS: '3' })).toMatchObject({
       port: 8080,
       holdTtlSeconds: 3,

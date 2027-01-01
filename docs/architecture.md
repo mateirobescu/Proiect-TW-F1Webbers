@@ -1,10 +1,10 @@
 # Architecture — Event Ticketing and Reservations
 
 > Course: Web Technologies 2026–2027 · Team: F1Webbers
-> Milestone: **M1 — Analysis/design** · Status: **Draft v0.1 — for team review**
+> Written for M1, kept up to date since · Describes the application as of 2027-01-01
 > Requirements: [`requirements.md`](requirements.md) (FR-*, INV-*, W*.*, decisions D1–D7)
 
-This document turns the requirements into a concrete design: components, data model, concurrency strategy, API, security, frontend and delivery. Where the design is a hypothesis to be proven by an experiment (mostly CON), it says so; those become ADRs under `docs/adr/`.
+This document turns the requirements into a concrete design: components, data model, concurrency strategy, API, security, frontend and delivery. The decisions behind the two packages, with their experiments, are in `docs/adr/`.
 
 ---
 
@@ -234,7 +234,7 @@ findPayment({ amountCents, reservationId, idempotencyKey }) → the same, or nul
 refund({ providerRef, idempotencyKey }) → { status: 'REFUNDED' | 'FAILED' }
 ```
 
-- **Mock** (`PAYMENT_PROVIDER=mock`, default): deterministic and scriptable by test (success, decline, provider unreachable, no answer after the charge). Used by all tests, CI and load tests.
+- **Mock** (`PAYMENT_PROVIDER=mock`, default): deterministic and scriptable by test (success, decline, provider unreachable, no answer after the charge). Used by all tests and load tests.
 - **Stripe** (`PAYMENT_PROVIDER=stripe`): test keys only; the server does not start with live ones.
   1. `GET /reservations/:id` also answers `cardForm`. The page shows Stripe's Payment Element, which sends the card to Stripe and returns a **confirmation token**. Our API gets only this token, and stores it nowhere.
   2. The server opens a PaymentIntent under our idempotency key and confirms it with the token. Repeating the first call finds the same PaymentIntent, and Stripe charges one only once, so a lost answer is never paid twice, also with a new token.
@@ -285,7 +285,7 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 ## 10. Testing architecture (detail in `docs/testing.md`)
 
 - Runner: Vitest (native ESM) with `supertest` against `createApp()`; coverage via V8 provider (statements and branches).
-- Real PostgreSQL for integration and concurrency tests (separate database, migrated once, truncated between tests); no mocked database.
+- Real PostgreSQL for integration and concurrency tests (separate database, migrated and emptied once per run); no mocked database.
 - Folders: `unit/` (state machines, layout, validators), `integration/` (API + DB, negative authN/authZ tests), `concurrency/` (CON scenarios), plus audit tests; one Playwright E2E for workflow W1.
 - Fake `Clock` and short TTL for expiry tests; mock payment provider for deterministic payment outcomes.
 - Load tests: `npm run load` (`load/`, plain Node) on its own seeded database with the mock provider; results in [capacity.md](capacity.md).
@@ -305,7 +305,7 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 
 | Risk / question | Plan |
 | :-- | :-- |
-| Best-available allocation under `SKIP LOCKED` could give false `INSUFFICIENT_CAPACITY` | blocking retry before rejecting; verify with CON test 1 and record in the ADR |
+| Best-available allocation under `SKIP LOCKED` could give false `INSUFFICIENT_CAPACITY` | blocking retry before rejecting; tested by CON-1, CON-1b and CON-1c ([ADR 0001](adr/0001-con-seat-allocation.md)) |
 | Lock contention on hot seats lowers throughput | measured: no waiting worth mentioning ([capacity.md](capacity.md)) |
 | Reservation/ticket status drift (tickets mirror the reservation) | cascading foreign key and generated column + invariant queries in tests |
 | A `HELD` ticket leaking to users as if it were a real ticket | list and detail only return `VALID`/`CANCELLED` tickets of reservations that were confirmed; `code` only serialized when `VALID`; negative tests in `integration/tickets.test.js` |
@@ -313,12 +313,9 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 | Clock skew with multiple instances | documented limitation; DB `now()` is the alternative |
 | Extra libraries (Zod, argon2, helmet, PDFKit with fontkit, uqr for QR codes (jsQR reads them, loaded only on the check-in page), the Archivo and DejaVu font packages, Tailwind CSS, shadcn/ui, lucide-react; React Router and Sequelize are required/standard) | each is justified above; list them in the README. TanStack Query is deferred and may be added later |
 
-## 13. ADRs to write (see `docs/adr/`)
+## 13. Decision records
 
-1. PostgreSQL instead of SQLite (D5)
-2. Seat rows from a JSON layout and the partial-unique-index invariant (D1)
-3. **CON:** locking strategy for holds — [ADR 0001](adr/0001-con-seat-allocation.md) (proposed)
-4. **AUD:** transactional audit, immutability, reconstruction — [ADR 0002](adr/0002-aud-audit-trail.md) (proposed)
-5. Lazy expiry plus sweeper (D4)
-6. Payment provider interface (mock + Stripe) (D2)
-7. Server-side sessions (D3)
+- **CON:** locking strategy for holds: [ADR 0001](adr/0001-con-seat-allocation.md)
+- **AUD:** transactional audit, immutability, reconstruction: [ADR 0002](adr/0002-aud-audit-trail.md)
+
+The course asks for one per package. The other decisions are explained where they matter: PostgreSQL instead of SQLite (D5) in ADR 0001, seat rows from a JSON layout (D1) in §3, lazy expiry with a sweeper (D4) in §4, server-side sessions (D3) in §6, the payment provider (D2) in §7.
