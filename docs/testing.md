@@ -184,12 +184,14 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 
 ## 8. End-to-end (Playwright)
 
-Run against the production-mode build, the mock payment provider and a freshly seeded database.
+`npm run test:e2e` runs against the production-mode build, the mock payment provider and a database of its own (`tickets_e2e`), which is made again and seeded every time. It takes about 15 seconds and needs Google Chrome, which it starts without a window and with an empty profile. Both tests run at desktop width and at phone width (375 px): [buyTicket.spec.js](../e2e/buyTicket.spec.js).
 
-- **E2E-1 (required, workflow W1):** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets in "My tickets". Assertions on visible UI and, afterwards, on the API (tickets `VALID`).
-- **E2E-2 (contention smoke):** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
-- **E2E-3 (organizer, optional if time):** organizer creates an event from a template, publishes it, sees it in the public list.
-- Checks at phone width (375 px): seat map usable, no horizontal page scroll, loading and error states visible (W1.7).
+- **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets ("My tickets" is not built yet; they are on the page of the reservation). Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
+- **E2E-2 (contention smoke), built:** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
+- **E2E-3 (organizer, optional if time), not built:** organizer creates an event from a template, publishes it, sees it in the public list.
+- Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1. Loading and error states (W1.7) are not covered yet.
+
+**Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
 
 ## 9. Repetition, flakiness and CI
 

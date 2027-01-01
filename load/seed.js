@@ -4,11 +4,10 @@
 // through the services would take many minutes. The same rows every time (ids
 // and choices come from md5 of a counter); only the dates follow today.
 import { pathToFileURL } from 'node:url';
-import { createMigrator } from '../server/src/db/migrate.js';
 import { LAYOUT_TEMPLATES } from '../server/src/domain/layoutTemplates.js';
 import { materialize } from '../server/src/domain/layout.js';
 import { brokenInvariants } from '../server/test/helpers/invariants.js';
-import { SEED_DATABASE, recreateDatabase, urlOf, withDatabase } from './database.js';
+import { SEED_DATABASE, createSchema, recreateDatabase, urlOf, withDatabase } from './database.js';
 
 export const EVENTS = 1000;
 const RESERVATIONS_PER_EVENT = 50;
@@ -123,12 +122,7 @@ export async function seed() {
   await withDatabase(
     urlOf('DATABASE_OWNER_URL', SEED_DATABASE),
     async (db) => {
-      // What docker/initdb does for the other two databases.
-      await db.query('GRANT USAGE ON SCHEMA public TO app_runtime');
-      await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public
-                        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime`);
-      await db.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_runtime');
-      await createMigrator(db, { logger: undefined }).up();
+      await createSchema(db);
 
       await db.transaction(async (transaction) => {
         const layouts = JSON.stringify(LAYOUT_TEMPLATES.map(({ layout }) => layout));

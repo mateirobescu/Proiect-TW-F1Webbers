@@ -1,8 +1,12 @@
+import { createMigrator } from '../server/src/db/migrate.js';
 import { createSequelize } from '../server/src/db/sequelize.js';
 
 /** The load test works on copies of its own seed, never on the development or test database. */
 export const SEED_DATABASE = 'tickets_load_seed';
 export const RUN_DATABASE = 'tickets_load';
+/** The end-to-end tests start from an empty one every time. */
+export const E2E_DATABASE = 'tickets_e2e';
+const OURS = [SEED_DATABASE, RUN_DATABASE, E2E_DATABASE];
 
 /** The address of `database` on the server that `variable` points to. Only a local server is accepted. */
 export function urlOf(variable, database) {
@@ -35,9 +39,9 @@ export const databaseExists = (name) =>
     return found.length > 0;
   });
 
-/** Drops `name`, which must be one of the two databases above. */
+/** Drops `name`, which must be one of the databases above. */
 export async function dropDatabase(name) {
-  if (![SEED_DATABASE, RUN_DATABASE].includes(name)) throw new Error(`Refusing to drop ${name}`);
+  if (!OURS.includes(name)) throw new Error(`Refusing to drop ${name}`);
   await asOwner((db) => db.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`));
 }
 
@@ -45,4 +49,14 @@ export async function dropDatabase(name) {
 export async function recreateDatabase(name, template) {
   await dropDatabase(name);
   await asOwner((db) => db.query(`CREATE DATABASE ${name} ${template ? `TEMPLATE ${template}` : ''}`));
+}
+
+/** Tables and rights in a new database. Needs a connection of the owner. */
+export async function createSchema(db) {
+  // What docker/initdb does for the development and test databases.
+  await db.query('GRANT USAGE ON SCHEMA public TO app_runtime');
+  await db.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_runtime`);
+  await db.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_runtime');
+  await createMigrator(db, { logger: undefined }).up();
 }

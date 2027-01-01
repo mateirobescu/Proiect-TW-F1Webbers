@@ -28,12 +28,14 @@
     "test:integration": "npm run test:integration -w server",
     "test:concurrency": "npm run test:concurrency -w server",
     "test:audit": "npm run test:audit -w server",
+    "test:e2e": "npm run build && playwright test",
     "coverage": "npm run coverage -w server",
     "load": "npm run build && node --env-file-if-exists=.env load/run.js",
     "load:seed": "node --env-file-if-exists=.env load/seed.js",
     "load:strategies": "node --env-file-if-exists=.env load/strategies.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0"
   }
 }
