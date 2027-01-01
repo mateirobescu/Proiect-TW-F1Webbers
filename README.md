@@ -34,7 +34,7 @@ npm run db:migrate       # apply migrations to the development database
 npm run db:migrate:test  # apply migrations to the test database
 ```
 
-Optional: `npm run db:seed` adds demo events and one account per role to the development database. It prints the e-mails; the password is in `server/src/cli/seed.js`. Running it twice adds nothing.
+Optional: `npm run db:seed` adds 50 demo events, 200 reservations and 45 accounts of every role to the development database. It prints the e-mails; the password is in `server/src/cli/seed.js`. Running it twice adds nothing.
 
 ## Run (development)
 ```bash
