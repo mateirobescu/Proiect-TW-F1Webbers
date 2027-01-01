@@ -33,9 +33,15 @@ One case per student: requirement, what the agent contributed, inspection, probl
 - **Outcome:** no triggers and no stored functions. [schema.test.js](../server/test/integration/schema.test.js) checks the cascade, that a ticket's status cannot be set alone, and that changes to the log are refused. The races CON-1 to CON-14 check INV-4 after every round.
 - **What it costs:** the owner of the database can now edit the log, which `npm run audit:check` detects in most cases ([ADR 0002](adr/0002-aud-audit-trail.md)). The database no longer refuses a reservation without tickets. A change of status locks the whole reservation row, so payments must be written after that lock ([ADR 0001](adr/0001-con-seat-allocation.md)).
 
-### Buzatu Mihai-Florian
+### Buzatu Mihai-Florian: a page that gives up on a server that does not answer
 
-*To be written by Mihai.*
+- **Requirement:** W1.7, on a slow network the page shows that it is loading, and after an error or a timeout the user can try again ([requirements](requirements.md) §5).
+- **Agent contribution:** the agent had written the code that sends all requests of the page ([client.js](../client/src/api/client.js)), without a time limit.
+- **Problem:** I had the agent write down what our tests do not cover ([testing](testing.md) §10.3). For that it tried a server that never answers. After 20 seconds the button was still spinning, with no message and no way to try again. All tests passed, because none of them covered this.
+- **Correction:** the agent offered to push with the gap written down or to close it first. I chose to close it first. Every request now ends after 20 seconds with a message. That is longer than the 15 seconds the server itself may wait for a payment, so the page does not give up too early. Pages that need a login were empty during the login check; they now say that they are loading.
+- **Inspection:** I tried the time limit myself. The agent put five mistakes into the code, one at a time, and each made the right test fail.
+- **Outcome:** two browser tests, at desktop and phone width ([slowNetwork.spec.js](../e2e/slowNetwork.spec.js)). In one of them the answer is lost after the seats are held, and the connection breaks during the payment. Trying again gives one checkout and one payment.
+- **What remains:** if the answer is lost while an organizer creates an event, trying again can leave a second draft, which can be deleted.
 
 ### Caraenache Stefan
 
