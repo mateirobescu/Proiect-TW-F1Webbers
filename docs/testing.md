@@ -26,7 +26,7 @@ Out of scope for automated tests: visual polish, real Stripe calls, real email, 
 | Integration | `server/test/integration/` | Vitest + supertest on `createApp()` | **real PostgreSQL** | endpoints + persistence + auth/authz + validation + audit rows |
 | Concurrency (CON) | `server/test/concurrency/` | Vitest, parallel requests | real PostgreSQL | no over-allocation under races |
 | Audit (AUD) | `server/test/audit/` | Vitest + supertest + raw SQL | real PostgreSQL | atomicity, immutability, reconstruction |
-| Frontend units | `client/src/**/*.test.jsx` | Vitest + Testing Library | no | SeatMap states, Countdown, form error rendering (light coverage) |
+| Frontend units | `client/test/` | Vitest | no | rules without a page: seat map geometry, picking seats, layout edits, texts of the audit log. No components (§10.3) |
 | End-to-end | `e2e/` | Playwright | full stack | workflow W1 in a browser, plus a two-user seat contention smoke |
 | Load | `load/` | plain Node script | full stack | capacity (see §9, `docs/capacity.md`) |
 
@@ -105,7 +105,7 @@ Create draft from template and from custom JSON; invalid layout → 400 with fie
 `GET /events`: each filter alone and combined; each sort key and order; page boundaries (first, last, beyond last → empty page with correct `total`); `pageSize` cap; invalid parameter → 400 `VALIDATION_ERROR` with `details`. `GET /events/:id/seats` returns seat states without user identities.
 
 ### 5.4 Authorization matrix (negative tests)
-A table-driven test iterates **every endpoint × every role** (guest, attendee, organizer-owner, organizer-other, admin) and asserts the expected status (200/201, 401, 403 or 404). Specific cases:
+Each group of endpoints has its own matrix (events, reservations, tickets, the PDF, sales, check-in, histories, `/admin`) that tries the roles which matter there: guest, attendee, organizer-owner, organizer-other, admin. It asserts the expected status (200/201, 401, 403 or 404). There is no single table over all endpoints, so a new endpoint needs its own cases (§10.3). Specific cases:
 - Guest cannot hold, confirm, cancel or list tickets (401).
 - Attendee cannot create/publish events, list users or read the audit log (403).
 - Organizer cannot edit or cancel **another organizer’s** event (W3.5) and cannot read its reservations or history.
@@ -189,7 +189,7 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 - **E2E-1 (required, workflow W1), built:** attendee logs in → filters the event list → opens an event → picks seats on the seat map → holds → sees the countdown → confirms → sees the issued tickets → finds them again later through the menu, filters them and opens each one. Assertions on visible UI and, afterwards, on the API (reservation `CONFIRMED`, the same seats and ticket codes).
 - **E2E-2 (contention smoke), built:** two browser contexts select the same seat; one succeeds, the other sees a clear `SEAT_UNAVAILABLE` message and the seat map refreshes.
 - **E2E-3 (organizer, optional if time), not built:** organizer creates an event from a template, publishes it, sees it in the public list.
-- Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1. Loading and error states (W1.7) are not covered yet.
+- Checks at phone width (375 px): seat map usable and no horizontal page scroll, as part of E2E-1. Loading and error states (W1.7) are not covered yet, see §10.3.
 
 **Negative control**, done by hand on 2027-01-01: a ticket missing on the page (E2E-1), the map not loaded again after a refusal (E2E-2) and a page wider than a phone (E2E-1, phone only) each made the named test fail. Sixteen runs in a row passed without the changes. The first run also found a real mistake: the title of the reservation page was not a heading for screen readers.
 
@@ -201,12 +201,59 @@ Honest limit to document: a database superuser can still alter audit rows, so th
 - Quarantine policy: a flaky test is fixed or deleted within the milestone, never silently retried.
 - **CI (optional but planned):** GitHub Actions with a PostgreSQL service — lint, unit, integration, CON, AUD, coverage on every pull request; E2E on `main` or manual trigger.
 
-## 10. Coverage
+## 10. Coverage and what is not tested
 
-- Tool: Vitest with the V8 coverage provider; thresholds enforced in config: **statements ≥ 70 %, branches ≥ 60 %** for `server/src` (and `shared/src`).
-- **Documented exclusions:** `server/src/db/migrations/**`, `server/src/server.js`, `server/src/db/cli.js` and `server/src/cli/**` (process bootstrap; their logic is in tested services), generated files, configuration scaffolding, the Stripe adapter if exercised only manually. Each exclusion is listed with a one-line justification in the coverage report section of this file.
-- Reports: HTML + `lcov` + a text summary committed to `docs/` for each milestone (initial at M2, final at M3).
-- **Gap analysis (to fill at M2/M3):** a table of important untested behavior and its risk, e.g. Stripe adapter and webhook path, multi-instance clock skew, behavior under database failover, browser-specific rendering.
+### 10.1 Results
+
+Measured on 2027-01-01 at commit `355f6ff`, with Vitest and its V8 coverage provider.
+
+| Code | Statements | Branches | Tests |
+| :-- | --: | --: | :-- |
+| **Server** (`server/src`) | **98.4 %** (1181 of 1200) | **95.6 %** (518 of 542) | 313 |
+| Shared rules (`shared/src`) | 98.8 % (79 of 80) | 85.3 % (29 of 34) | 36 |
+| Browser code (`client/src`) | 12.3 % (156 of 1266) | 7.8 % (81 of 1042) | 23 |
+
+- The course asks for the server only: at least 70 % of statements and 60 % of branches. `npm run coverage` measures it, **fails below these numbers** and writes an HTML report to `server/coverage/`.
+- The other two have no threshold. To measure them, run `npx vitest run --coverage --coverage.include='src/**/*.{js,jsx}'` in `shared/` or `client/`.
+- The browser number counts unit tests only. They cover the rules (seat map geometry, picking seats, layout edits, texts of the audit log) and no components. The end-to-end tests run the pages for buying a ticket, but are not counted.
+- Coverage says that a line ran, not that a test would notice a mistake in it. For that we remove guards and watch the tests fail (§6.3, §8).
+
+### 10.2 What the server number leaves out
+
+| Left out | Why |
+| :-- | :-- |
+| `src/db/migrations/**` | Every run with a database applies them, but before the tests and in another process, where the tool cannot see them. `integration/schema.test.js` checks the result: constraints, indexes and rights. |
+| `src/db/cli.js` | Reads the command (`up`, `down`, `status`) and calls the migration runner. |
+| `src/server.js` | Connects tested parts and starts listening. Every end-to-end run starts it. |
+| `src/cli/**` | `seed.js` and `grantAdmin.js` only call services that have tests. Every end-to-end run starts `seed.js`. |
+
+Of what is counted, 19 statements never ran:
+
+- **5** run only in the process that prepares the database (`db/migrate.js`), or are its `down`.
+- **7** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (3), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
+- **7** are ordinary: confirming or cancelling a reservation that does not exist, the successful answer of `GET /layout-templates`, publishing a draft after the capacity limit was lowered (2), the real clock, which tests replace, a refund while the provider is unreachable, and other methods than `GET` on a page address.
+
+The branches that never ran are these cases too, and fallback values.
+
+### 10.3 Gaps and their risk
+
+"Tried by hand" means: once, on 2027-01-01, against the production build with its own database. It shows that something works today, but nothing warns us if it breaks tomorrow.
+
+| Not tested | What could go wrong | Risk | What we know, and what would close it |
+| :-- | :-- | :-- | :-- |
+| **A server that never answers** (W1.7) | The button keeps spinning, without a message or a way to try again. | **High: this does happen** | Tried by hand: nothing after 20 seconds. The browser code sets no time limit, so the "timeout with retry" of W1.7 is missing. Needs a limit in `client/src/api/client.js`, longer than the server itself may wait for a payment (three attempts of 5 seconds), and a test. |
+| **Loading and error messages** (rest of W1.7) | A failed request leaves an empty page, or a second click buys twice. | Medium | Tried by hand, all fine: a slow page says so, an error offers "Try again", and a checkout or payment whose answer got lost can be repeated and is charged once. The server side of repeating has tests (FR-R6, W1.5, CON-6, CON-12). Needs an end-to-end test that delays and drops answers. |
+| **Pages of organizers and admins** in a browser: editing events, sales, check-in, accounts, audit log, history | A page breaks although the API works, for example an organizer cannot save a layout. | Medium | The API behind each page has tests; the pages have none. Needs E2E-3 (§8) for organizers, at least. |
+| **Other browsers** than Chrome | Layout or dialogs differ in Safari and Firefox. Nearly every browser on an iPhone is Safari underneath. | Medium | Not tried. Playwright can run the same tests in both. |
+| **The camera at the entrance** | The scanner does not start or does not read a ticket, and there is a queue. | Medium | Tests cover that a decoder reads our QR codes and that one ticket in front of the camera counts once. No test opens a camera. The code can also be typed. Try it on the phone that will be used. |
+| **A real payment provider** | Real providers confirm later and through webhooks. Our flow expects the answer at once. | Low now, high with real money | Only the mock exists, and the server refuses to start with `PAYMENT_PROVIDER=stripe` (tested). Declines, lost answers and failed refunds are tested with the mock. |
+| **Database outage** | The server stops, or does not recover. | Low | Tried by hand: with the database gone for 15 seconds, requests answered `500` and the health check `503`. The next request after it came back worked, without a restart. Only the health check has a test. |
+| **Several servers at once** | Clocks that differ move the end of a checkout. Login and checkout limits are counted per process, so each server would allow the full number. | Low: we run one | Seats stay safe, because the database guards them (INV-1). Needs shared counters and the clock of the database before a second server starts. |
+| **Undoing a migration** | `down` fails when we need it. | Low | Tried by hand on an empty database: all seven undone and applied again, with the same number of columns, indexes, constraints and rights. Undoing them deletes data, so on the server a copy of the database is the way back. |
+| **The deployment** | The script or the container fails, and the site is down. | Low | `deploy/deploy.sh` waits until the app reports healthy, which is its only check. Open the site after each run. |
+| **A new endpoint without an access check** | Somebody reads or changes what is not theirs. | Low today | Every endpoint that needs a login is tested without one. Nothing forces the next one to be: that is up to review. |
+
+**No continuous integration:** all of this runs only when one of us starts it. The plan for it is in §9.
 
 ## 11. Test data and demo scenario
 
