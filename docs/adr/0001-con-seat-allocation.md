@@ -1,8 +1,8 @@
 # 0001. CON: how seats are allocated without double-booking
 
-- Status: proposed (built, tested and compared with three other strategies)
+- Status: accepted on 2027-01-01 (built, tested and compared with three other strategies)
 - Date: 2026-12-27, comparison added 2027-01-01
-- Deciders: F1Webbers (pending team review)
+- Deciders: Buzatu Mihai-Florian, Caraenache Stefan, Robescu Matei-Gabriel
 
 ## Problem
 

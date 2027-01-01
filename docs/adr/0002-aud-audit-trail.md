@@ -1,8 +1,8 @@
 # 0002. AUD: how the audit trail is written and protected
 
-- Status: proposed (built and tested)
+- Status: accepted on 2027-01-01 (built and tested)
 - Date: 2026-12-27
-- Deciders: F1Webbers (pending team review)
+- Deciders: Buzatu Mihai-Florian, Caraenache Stefan, Robescu Matei-Gabriel
 
 ## Problem
 
