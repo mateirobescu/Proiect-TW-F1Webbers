@@ -286,7 +286,9 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 - On a server: two containers behind a web server that adds HTTPS, see [deployment.md](deployment.md).
 - Migrations: Sequelize migrations (plain SQL where needed for partial indexes, generated columns and role grants). Migrations and seed data are excluded from coverage with justification.
 - Code documentation: **JSDoc** comments on services, domain functions, middleware and shared schemas (parameters, return values, thrown error codes, invariants touched). No TypeScript, so TypeDoc/TSDoc are not used; if an API reference is wanted, generate it from JSDoc with the `jsdoc` CLI as a dev tool. The HTTP API itself is documented in the endpoint table (section 5), and can later be exported from the Zod schemas as OpenAPI if time allows.
-- Seed: `npm run db:seed` creates a demo account per role and five events from the templates, through the services. The load test has its own data (`load/seed.js`). *To build:* the ~200 demo reservations.
+- Seed: `npm run db:seed` adds 45 accounts, 50 events and 200 reservations, through the services and with a clock that runs through the last 40 days ([testing.md](testing.md) §11). The load test has its own data (`load/seed.js`).
+- Live demonstration: `npm run demo`, on a database of its own ([demo.md](demo.md)).
+- `npm run audit:check` compares the audit log with the stored data. It only reads, in one snapshot, so it can run while the application is in use.
 
 ## 12. Risks and open points
 

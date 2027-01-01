@@ -8,7 +8,7 @@ Event Ticketing and Reservations: organizers publish events, attendees temporari
 - Robescu Matei-Gabriel
 
 ## Documentation
-- [Course specs](docs/specs/) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) · [Test plan](docs/testing.md) · [Design guide](DESIGN.md)
+- [Course specs](docs/specs/) · [Requirements](docs/requirements.md) · [Architecture](docs/architecture.md) · [Test plan](docs/testing.md) · [Demonstration](docs/demo.md) · [Design guide](DESIGN.md)
 
 ## Stack
 Node.js (ES modules, plain JavaScript) · Express 5 · Sequelize + PostgreSQL · React + Vite + React Router · Tailwind CSS + shadcn/ui · Zod (shared schemas) · argon2, helmet, express-rate-limit, cookie, PDFKit, uqr · Vitest.
@@ -20,6 +20,7 @@ client/   React + Vite single-page app
 shared/   Zod schemas used by both sides (accounts, events, reservations, seat layout, pagination)
 docker/   database initialisation (roles, databases)
 deploy/   files for a small production server
+demo/     live demonstration of the packages CON and AUD
 docs/     specs, requirements, architecture, test plan
 ```
 
@@ -62,6 +63,8 @@ npm run test:audit        # package AUD: atomicity, immutability, reconstruction
 npm run test:e2e          # buys and sells tickets in a real browser; needs the database and Google Chrome
 npm test                  # everything except test:e2e
 npm run load              # load test, about two minutes; results in docs/capacity.md
+npm run audit:check       # compares the audit log of the development database with its data
+npm run demo              # live demonstration, see docs/demo.md
 npm run load:strategies   # compares four ways to lock seats; results in docs/adr/0001
 npm run coverage          # server coverage (thresholds: 70% statements, 60% branches)
 ```

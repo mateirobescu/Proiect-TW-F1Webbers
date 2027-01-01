@@ -272,9 +272,9 @@ The branches that never ran are these cases too, and fallback values.
 
 ## 11. Test data and demo scenario
 
-- **State:** `npm run db:seed` (`server/src/cli/seed.js`) creates accounts and events; the reservations below are not built yet.
-- **Seed profiles:** `demo` (the topic sheet’s demonstration: ~200 reservations across ~50 events, users of each role, mix of `HELD`/`CONFIRMED`/`EXPIRED`/`CANCELLED`) and `load` (≈ 1,000 events, ≈ 50,000 reservations). Both are deterministic from a fixed seed.
-- **Live demo script (also an acceptance test):** (1) start from the `demo` seed; (2) fire ≥ 20 concurrent holds at an event with insufficient capacity using a script, show 201/409 counts and an unchanged invariant check; (3) let holds expire with a short `HOLD_TTL` and show seats return; (4) open a ticket’s history as admin and show the reconstructed timeline; (5) try to modify an audit row and show it fail.
+- **Demo data:** `npm run db:seed` ([demoData.js](../server/src/cli/demoData.js)) adds 45 accounts, 50 events and 200 reservations in every state: paid, returned, cancelled by the organizer or with the whole event, run out, declined and then paid, and still open. Eight events are over and have check-ins, one is sold out. Everything goes through the services with a clock that is moved through the last 40 days, so the audit log tells the same story. The choices come from a fixed seed; the dates count from today. Running it twice adds nothing.
+- **Load data:** about 1,000 events and 50,000 reservations, for the performance tests only (`load/seed.js`).
+- **Live demo** (also an acceptance test): `npm run demo` starts from the demo data and shows, each with a check, (1) 25 people after 10 seats, with the `201`/`409` counts and the invariants; (2) the seats coming back after a short `HOLD_TTL_SECONDS`; (3) the history of a ticket, rebuilt from the log; (4) changes to the log being refused; (5) the audit check, before and after a change behind its back. [demo.md](demo.md) has the steps for the presentation, the browser part included. Tried on 2027-01-01 with the entries for cancelled tickets left out of the code: it reported four failed checks and ended with exit code 1.
 
 ## 12. Performance tests (summary; detail in `docs/capacity.md`)
 
