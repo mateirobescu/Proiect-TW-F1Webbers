@@ -163,7 +163,7 @@ Consistent error envelope on every error path (code, message, requestId); unknow
 | CON-14 | one valid ticket | check-in and cancellation in parallel | either used and kept, or cancelled and refused; never both (INV-8) |
 
 ### 6.3 Evidence for the ADR
-Each run records: scenario id, parallelism, repetitions, outcome counts, and any anomaly. Experiments for the CON ADR also compare strategies on CON-1/1b/2/3 (ordered row locks vs optimistic unique-violation retry vs `SERIALIZABLE` + retry vs advisory lock) with abort counts and latency. A **negative control** removes a guard (e.g. drops the partial unique index in a throwaway test DB) and shows the suite catches the resulting double allocation, proving the tests can fail. Done by hand on 2026-12-27 and 28, with five guards removed one at a time: results in [ADR 0001](adr/0001-con-seat-allocation.md).
+Each run records: scenario id, parallelism, repetitions, outcome counts, and any anomaly. `npm run load:strategies` compares strategies on CON-1/1b/2/3 and three longer scenarios (ordered row locks vs optimistic unique-violation retry vs `SERIALIZABLE` + retry vs advisory lock) with retry counts and latency; results in the ADR. A **negative control** removes a guard (e.g. drops the partial unique index in a throwaway test DB) and shows the suite catches the resulting double allocation, proving the tests can fail. Done by hand on 2026-12-27 and 28, with five guards removed one at a time: results in [ADR 0001](adr/0001-con-seat-allocation.md).
 
 ## 7. Package AUD — audit suite
 

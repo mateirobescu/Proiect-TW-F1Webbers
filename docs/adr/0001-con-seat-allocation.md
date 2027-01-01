@@ -1,7 +1,7 @@
 # 0001. CON: how seats are allocated without double-booking
 
-- Status: proposed (built and tested; the comparison of strategies is not measured yet)
-- Date: 2026-12-27
+- Status: proposed (built, tested and compared with three other strategies)
+- Date: 2026-12-27, comparison added 2027-01-01
 - Deciders: F1Webbers (pending team review)
 
 ## Problem
@@ -22,9 +22,9 @@ The course requires at least 20 concurrent requests against insufficient capacit
 | Check, then insert | read free seats, then write | simple | two requests read "free" and both write |
 | SQLite | one writer at a time | no server to run | no row locks: all writes queue behind one lock. Instructor approved PostgreSQL (D5) |
 | Holder column on `seats` | `UPDATE … WHERE holder IS NULL` | atomic, one statement | repeats what tickets already say, so the two can disagree; loses history |
-| Unique index only, retry on conflict | insert and see who fails | little code | many aborted transactions on popular seats; poor best-available choice |
-| `SERIALIZABLE` + retry | PostgreSQL detects conflicts | few explicit locks | aborts under contention; every writer must take part and retry |
-| Advisory lock per event | one hold at a time per event | no deadlocks between holds | serializes exactly the busy case |
+| Unique index only, retry on conflict | insert and see who fails | little code | measured: about 10 attempts per request in a rush for the best seats |
+| `SERIALIZABLE` + retry | PostgreSQL detects conflicts | few explicit locks | measured: as many retries, even between buyers of different events |
+| Advisory lock per event | one hold at a time per event | no deadlocks between holds | measured: 2.5 times slower when people pick different seats of one event |
 | **Ordered row locks + unique index** | lock the rows involved; the index refuses what slips through | only overlapping requests wait | needs a fixed lock order |
 
 ## Decision
@@ -37,7 +37,7 @@ Use READ COMMITTED transactions with explicit row locks, and let constraints hav
 4. **Ticket status:** a foreign key `(reservation_id, reservation_status) → reservations (id, status) ON UPDATE CASCADE` plus a generated `status` column. Rejected: triggers (the team does not want PL/pgSQL) and updating both tables from service code (one forgotten statement leaves a seat blocked).
 5. **Expiry:** lazy check inside each guarded write, plus a sweeper for cleanup (D4).
 
-Ordered locks were preferred because only requests for the same seats wait for each other. The tests show that the result is correct; that it is also faster than the alternatives is reasoning, not yet measurement.
+Ordered locks were preferred because only requests for the same seats wait for each other. The comparison below confirms this for seats picked on the map. For best-available places in a rush it does not: there an advisory lock is about as fast. We keep row locks because they are much faster on the map, about equal elsewhere, and already built and tested.
 
 ## Experiment / test
 
@@ -78,12 +78,44 @@ Results on 2026-12-27, check-in on 2026-12-28 (macOS, Node 26.7, PostgreSQL 17.1
 
 So the index alone keeps the data correct, and the locks are what makes refusals correct too.
 
-**TODO:**
+### Comparison of four strategies
 
-- [ ] Compare ordered locks, retry-only, `SERIALIZABLE` and advisory lock: abort counts and latency.
+[strategies.js](../../load/strategies.js) runs the same hold transaction four times; only the way of choosing the seats differs. "Row locks" is the code of the application. The others read the free seats and write the tickets, and the first two start again after a conflict, with a short random pause.
+
+```bash
+npm run load:strategies                   # about a minute and a half
+npm run load:strategies -- --attempts 3   # give up after three attempts
+```
+
+Measured on 2027-01-01 on an Apple M1 Pro with other programs running, PostgreSQL 17.12 in Docker, 30 connections, 50,000 older reservations. Two numbers are two runs.
+
+**No strategy sold a seat twice, and with enough attempts each one sold every seat it could.** They differ in the work that takes:
+
+| Scenario | | Row locks | Retry only | `SERIALIZABLE` | Advisory lock |
+| :-- | :-- | --: | --: | --: | --: |
+| CON-1: 25 buyers, 10 seats | attempts per request | 1 | 5.1 / 5.2 | 6.0 / 6.0 | 1 |
+| | p95, ms | 47 / 48 | 161 / 164 | 200 / 192 | 69 / 62 |
+| CON-2: 25 buyers, same seat | attempts per request | 1 | 1.8 / 1.9 | 2.0 / 2.0 | 1 |
+| | p95, ms | 46 / 48 | 46 / 46 | 51 / 51 | 43 / 47 |
+| Rush: 30 clients, best places of one event | attempts per request | 1 | 9.9 / 9.4 | 12.4 / 13.2 | 1 |
+| | holds per second | 175 / 269 | 53 / 57 | 41 / 39 | 222 / 207 |
+| | p95, ms | 482 / 217 | 1456 / 1454 | 2157 / 1982 | 145 / 157 |
+| Map: 30 clients, one event, different seats | attempts per request | 1 | 1 | 9.2 / 9.6 | 1 |
+| | holds per second | **588 / 582** | 746 / 753 | 70 / 69 | 229 / 240 |
+| Spread: 30 clients, 30 events | attempts per request | 1 | 1 | 9.1 / 8.5 | 1 |
+| | holds per second | 376 / 412 | 481 / 519 | 50 / 51 | 448 / 457 |
+
+CON-1b behaves like CON-1, and CON-3 like CON-2. No run had a deadlock. Raw results: `strategies`, `strategies-repeated`, `strategies-3-attempts` and `strategies-map` in [load/results](../../load/results).
+
+- **Retry only** is the fastest without conflicts, because it sends fewer statements. In a rush everybody tries for the same best seats and all but one start again. With a limit of three attempts, 409 of 500 requests gave up and only 91 of 200 seats were sold (CON-1). The buyers were told no while seats were free.
+- **`SERIALIZABLE`** also fails where nothing conflicts. PostgreSQL remembers what was read by index page, and buyers of different events share pages. Most of it comes from the check of the hold limit: without that query, "Spread" needed 1.3 attempts in a single trial.
+- **The advisory lock** is simple and steady, but everybody in an event waits for everybody else, also for other seats.
+- **Row locks** never repeat work. Their weak spot is the rush; see the first limitation.
 
 ## Limitations
 
+- In a rush for best-available places, the quick `SKIP LOCKED` attempt often finds seats that were sold a moment ago (130 of 180 requests in one check). The request then waits for the whole section, like with an advisory lock. Repeating the quick attempt up to five times gave 323 holds per second in a single trial with a temporary copy, against 175 to 269 without; this is not built.
+- The comparison ran on one computer, next to the database. With a slower network, strategies with more statements or more attempts lose more.
 - `reservations.status` is now part of a key referenced by a foreign key, so changing it locks the whole row (`FOR UPDATE`). That blocks inserts that reference the reservation, such as payments, until commit. A transaction must lock the reservation before it inserts such rows, or two of them can deadlock. Checked with two `psql` sessions: `FOR KEY SHARE NOWAIT` is refused during a status update and granted during an update of an ordinary column.
 - The database does not refuse a reservation with no tickets. The hold inserts both in one transaction; such a row would block no seat.
 - The lock order is a convention in code. Deadlocks that slip through (`40P01`) are retried a bounded number of times.

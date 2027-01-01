@@ -1,0 +1,407 @@
+{
+  "environment": {
+    "date": "2027-01-01T13:58:44.929Z",
+    "machine": "Apple M1 Pro, 8 cores, 16 GB",
+    "loadAverageBefore": 6.94384765625,
+    "node": "v26.7.0",
+    "maxAttempts": 100,
+    "rounds": 20,
+    "postgres": "17.12"
+  },
+  "results": {
+    "CON-1: 25 buyers, 10 seats": {
+      "row locks": {
+        "possible": 200,
+        "ok": 200,
+        "refused": 300,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 33.337125000000015,
+        "p95": 47.70062500000131,
+        "max": 52.86395800000082,
+        "roundMs": 48.56445799999983,
+        "holdsPerSecond": 208.70432679684842,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 200,
+        "ok": 200,
+        "refused": 300,
+        "gaveUp": 0,
+        "attemptsPerRequest": 5.146,
+        "mostAttempts": 8,
+        "conflicts": {
+          "seat taken": 2073
+        },
+        "p50": 122.32308400000056,
+        "p95": 164.41129099999853,
+        "max": 195.16599999999926,
+        "roundMs": 152.83462499999996,
+        "holdsPerSecond": 62.79868459514014,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 200,
+        "ok": 200,
+        "refused": 300,
+        "gaveUp": 0,
+        "attemptsPerRequest": 5.952,
+        "mostAttempts": 9,
+        "conflicts": {
+          "serialization": 2476
+        },
+        "p50": 148.1284169999999,
+        "p95": 191.8181250000007,
+        "max": 233.89395799999966,
+        "roundMs": 189.69687499999964,
+        "holdsPerSecond": 52.2862021774542,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 200,
+        "ok": 200,
+        "refused": 300,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 43.83170799999971,
+        "p95": 62.282750000000306,
+        "max": 78.08637499999986,
+        "roundMs": 56.17358299999978,
+        "holdsPerSecond": 171.7022278392394,
+        "brokenInvariants": []
+      }
+    },
+    "CON-1b: 20 buyers of 2, 15 seats": {
+      "row locks": {
+        "possible": 140,
+        "ok": 140,
+        "refused": 260,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 30.843124999999418,
+        "p95": 42.687291000002006,
+        "max": 70.14470799999981,
+        "roundMs": 42.773416,
+        "holdsPerSecond": 158.85765496624208,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 140,
+        "ok": 140,
+        "refused": 260,
+        "gaveUp": 0,
+        "attemptsPerRequest": 4.3025,
+        "mostAttempts": 6,
+        "conflicts": {
+          "seat taken": 1321
+        },
+        "p50": 87.01224999999977,
+        "p95": 111.30212499999834,
+        "max": 144.41341699999975,
+        "roundMs": 107.79791699999987,
+        "holdsPerSecond": 63.84324112982229,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 140,
+        "ok": 140,
+        "refused": 260,
+        "gaveUp": 0,
+        "attemptsPerRequest": 5.295,
+        "mostAttempts": 8,
+        "conflicts": {
+          "serialization": 1718
+        },
+        "p50": 119.10679099999834,
+        "p95": 151.46470799999952,
+        "max": 182.12062499999956,
+        "roundMs": 144.68712500000038,
+        "holdsPerSecond": 47.089733895536995,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 140,
+        "ok": 140,
+        "refused": 260,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 36.39670800000022,
+        "p95": 52.514665999999124,
+        "max": 62.266999999999825,
+        "roundMs": 46.02416699999958,
+        "holdsPerSecond": 145.40046403519491,
+        "brokenInvariants": []
+      }
+    },
+    "CON-2: 25 buyers, same seat": {
+      "row locks": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 480,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 31.320041999999376,
+        "p95": 47.772124999999505,
+        "max": 58.25591700000223,
+        "roundMs": 46.85925000000134,
+        "holdsPerSecond": 20.757377871359697,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 480,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1.9,
+        "mostAttempts": 2,
+        "conflicts": {
+          "seat taken": 450
+        },
+        "p50": 41.746250000000146,
+        "p95": 45.91916599999968,
+        "max": 51.3715830000001,
+        "roundMs": 44.171667000002344,
+        "holdsPerSecond": 23.02519719282567,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 480,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1.96,
+        "mostAttempts": 2,
+        "conflicts": {
+          "serialization": 480
+        },
+        "p50": 45.252667000000656,
+        "p95": 51.39716699999917,
+        "max": 56.4910830000008,
+        "roundMs": 47.869666999999026,
+        "holdsPerSecond": 20.6715737895892,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 480,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 29.59700000000157,
+        "p95": 46.92304100000183,
+        "max": 57.593041000000085,
+        "roundMs": 45.33445800000118,
+        "holdsPerSecond": 21.686015513422756,
+        "brokenInvariants": []
+      }
+    },
+    "CON-3: 24 buyers, overlapping pairs": {
+      "row locks": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 460,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 29.582916999999725,
+        "p95": 45.75941600000078,
+        "max": 64.44183300000077,
+        "roundMs": 45.75341599999956,
+        "holdsPerSecond": 21.33614590391387,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 460,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1.8791666666666667,
+        "mostAttempts": 2,
+        "conflicts": {
+          "seat taken": 422
+        },
+        "p50": 40.951249999998254,
+        "p95": 54.53716699999859,
+        "max": 71.70666600000186,
+        "roundMs": 43.63195800000176,
+        "holdsPerSecond": 22.821035623229033,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 460,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1.9583333333333333,
+        "mostAttempts": 2,
+        "conflicts": {
+          "serialization": 460
+        },
+        "p50": 44.90608399999837,
+        "p95": 55.737458999999944,
+        "max": 66.49833299999955,
+        "roundMs": 47.98595800000112,
+        "holdsPerSecond": 20.435174729490004,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 20,
+        "ok": 20,
+        "refused": 460,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 29.075832999998966,
+        "p95": 43.806541999998444,
+        "max": 51.60858299999745,
+        "roundMs": 42.69687499999782,
+        "holdsPerSecond": 22.729900897893625,
+        "brokenInvariants": []
+      }
+    },
+    "Rush: 30 clients, one event of 300 seats": {
+      "row locks": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 60.647625000005064,
+        "p95": 216.79550000000017,
+        "max": 365.2609169999996,
+        "roundMs": 529.3503330000021,
+        "holdsPerSecond": 268.9076097865116,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 9.37962962962963,
+        "mostAttempts": 47,
+        "conflicts": {
+          "seat taken": 4525
+        },
+        "p50": 256.0998749999999,
+        "p95": 1453.822583999994,
+        "max": 2652.9720000000016,
+        "roundMs": 2603.0966670000053,
+        "holdsPerSecond": 56.85745078269236,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 13.214814814814815,
+        "mostAttempts": 74,
+        "conflicts": {
+          "serialization": 6596
+        },
+        "p50": 396.8824590000004,
+        "p95": 1982.4391660000038,
+        "max": 3916.4824579999986,
+        "roundMs": 3866.336083000002,
+        "holdsPerSecond": 38.82291202819859,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 117.23045799999818,
+        "p95": 157.26316700000461,
+        "max": 219.4387080000015,
+        "roundMs": 673.9612500000003,
+        "holdsPerSecond": 206.62610902259337,
+        "brokenInvariants": []
+      }
+    },
+    "Spread: 30 clients, 30 events of 10 seats": {
+      "row locks": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 59.623124999998254,
+        "p95": 83.48604199998954,
+        "max": 107.77345900000364,
+        "roundMs": 354.32266700000037,
+        "holdsPerSecond": 411.6956483233896,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 46.47308399999747,
+        "p95": 66.96054200000071,
+        "max": 85.56650000000081,
+        "roundMs": 291.1125830000092,
+        "holdsPerSecond": 518.897153885308,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 8.518518518518519,
+        "mostAttempts": 54,
+        "conflicts": {
+          "serialization": 4060
+        },
+        "p50": 39.87145900000178,
+        "p95": 1776.9769579999993,
+        "max": 2919.438042000009,
+        "roundMs": 2780.63683399999,
+        "holdsPerSecond": 51.293796240319466,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 450,
+        "ok": 450,
+        "refused": 90,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 53.15845800000534,
+        "p95": 83.3504580000008,
+        "max": 137.34279200001038,
+        "roundMs": 323.1469999999972,
+        "holdsPerSecond": 456.90518893027775,
+        "brokenInvariants": []
+      }
+    }
+  }
+}

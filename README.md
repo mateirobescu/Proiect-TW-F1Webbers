@@ -61,6 +61,7 @@ npm run test:concurrency  # package CON: races on a real database, about 20 seco
 npm run test:audit        # package AUD: atomicity, immutability, reconstruction
 npm test                  # everything
 npm run load              # load test, about two minutes; results in docs/capacity.md
+npm run load:strategies   # compares four ways to lock seats; results in docs/adr/0001
 npm run coverage          # server coverage (thresholds: 70% statements, 60% branches)
 ```
 

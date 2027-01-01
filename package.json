@@ -30,7 +30,8 @@
     "test:audit": "npm run test:audit -w server",
     "coverage": "npm run coverage -w server",
     "load": "npm run build && node --env-file-if-exists=.env load/run.js",
-    "load:seed": "node --env-file-if-exists=.env load/seed.js"
+    "load:seed": "node --env-file-if-exists=.env load/seed.js",
+    "load:strategies": "node --env-file-if-exists=.env load/strategies.js"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

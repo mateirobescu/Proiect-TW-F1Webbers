@@ -1,0 +1,77 @@
+{
+  "environment": {
+    "date": "2027-01-01T14:01:58.373Z",
+    "machine": "Apple M1 Pro, 8 cores, 16 GB",
+    "loadAverageBefore": 5.20556640625,
+    "node": "v26.7.0",
+    "maxAttempts": 100,
+    "rounds": 20,
+    "postgres": "17.12"
+  },
+  "results": {
+    "Map: 30 clients, one event, everyone picks other seats": {
+      "row locks": {
+        "possible": 750,
+        "ok": 750,
+        "refused": 0,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 41.74750000000131,
+        "p95": 77.73504200000025,
+        "max": 228.23849999999948,
+        "roundMs": 232.5595830000002,
+        "holdsPerSecond": 588.250442835325,
+        "brokenInvariants": []
+      },
+      "retry only": {
+        "possible": 750,
+        "ok": 750,
+        "refused": 0,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 38.31441700000141,
+        "p95": 53.76649999999972,
+        "max": 76.9968340000014,
+        "roundMs": 202.0010000000002,
+        "holdsPerSecond": 746.4243482093722,
+        "brokenInvariants": []
+      },
+      "SERIALIZABLE": {
+        "possible": 750,
+        "ok": 750,
+        "refused": 0,
+        "gaveUp": 0,
+        "attemptsPerRequest": 9.188,
+        "mostAttempts": 54,
+        "conflicts": {
+          "serialization": 6141
+        },
+        "p50": 108.12658300000021,
+        "p95": 1349.5763750000006,
+        "max": 2203.2390410000007,
+        "roundMs": 2261.6550829999996,
+        "holdsPerSecond": 70.05817514754506,
+        "brokenInvariants": []
+      },
+      "advisory lock": {
+        "possible": 750,
+        "ok": 750,
+        "refused": 0,
+        "gaveUp": 0,
+        "attemptsPerRequest": 1,
+        "mostAttempts": 1,
+        "conflicts": {},
+        "p50": 113.79645900000105,
+        "p95": 197.98716699999932,
+        "max": 275.88183299999946,
+        "roundMs": 664.4876660000009,
+        "holdsPerSecond": 228.76363073681642,
+        "brokenInvariants": []
+      }
+    }
+  }
+}
