@@ -18,6 +18,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:concurrency": "vitest run --project concurrency",
+    "test:stripe": "TEST_STRIPE=1 vitest run --project unit stripe",
     "test:audit": "vitest run --project audit",
     "coverage": "vitest run --coverage"
   },
@@ -35,6 +36,7 @@
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.8",
+    "stripe": "^23.4.0",
     "umzug": "^3.8.3",
     "zod": "^4.6.7"
   },

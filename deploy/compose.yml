@@ -64,6 +64,10 @@ services:
       DB_POOL_MAX: 5
       SWEEP_INTERVAL_SECONDS: 30
       TRUST_PROXY: 1
+      # Simulated payments, unless .env on the server says otherwise (docs/deployment.md).
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       NODE_OPTIONS: --max-old-space-size=128
     # No published port: nginx reaches it as http://tickets:3000 and adds HTTPS.
     networks: [default, web]

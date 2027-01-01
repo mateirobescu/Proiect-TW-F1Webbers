@@ -39,6 +39,16 @@ describe('HTTP basics (no database)', () => {
     expect(res.body.error.requestId).toBe(res.headers['x-request-id']);
   });
 
+  it('allows the card form of Stripe only if payments go through Stripe', async () => {
+    const policy = async (env) =>
+      (await request(buildTestApp({ sequelize: healthyDb, env }).app).get('/api/v1/health')).headers['content-security-policy'];
+    expect(await policy({})).not.toContain('stripe.com');
+    const keys = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x' };
+    const withStripe = await policy({ PAYMENT_PROVIDER: 'stripe', ...keys });
+    expect(withStripe).toMatch(/script-src 'self' https:\/\/js\.stripe\.com/);
+    expect(withStripe).toContain("default-src 'self'");
+  });
+
   it('unknown routes return the 404 envelope', async () => {
     const { app } = buildTestApp({ sequelize: healthyDb });
     const res = await request(app).get('/api/v1/nope');

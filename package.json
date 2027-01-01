@@ -29,6 +29,7 @@
     "test:integration": "npm run test:integration -w server",
     "test:concurrency": "npm run test:concurrency -w server",
     "test:audit": "npm run test:audit -w server",
+    "test:stripe": "npm run test:stripe -w server",
     "test:e2e": "npm run build && playwright test",
     "coverage": "npm run coverage -w server",
     "demo": "npm run build && node --env-file-if-exists=.env demo/run.js",

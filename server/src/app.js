@@ -16,6 +16,13 @@ import { createReservationsRouter } from './http/routes/reservations.js';
 import { createTicketsRouter } from './http/routes/tickets.js';
 import { createServices } from './services/index.js';
 
+/** What the card form of Stripe needs (https://docs.stripe.com/security/guide). Without Stripe, nothing from outside. */
+const STRIPE_SOURCES = {
+  connectSrc: ["'self'", 'https://api.stripe.com'],
+  frameSrc: ['https://js.stripe.com', 'https://*.js.stripe.com', 'https://hooks.stripe.com'],
+  scriptSrc: ["'self'", 'https://js.stripe.com', 'https://*.js.stripe.com'],
+};
+
 /**
  * Express application factory. It never calls `listen`, so tests can drive it
  * with supertest and inject their own dependencies.
@@ -45,7 +52,8 @@ export function createApp({
   app.set('trust proxy', config.trustProxy);
 
   app.use(requestId);
-  app.use(helmet());
+  const withStripe = config.paymentProvider === 'stripe';
+  app.use(helmet(withStripe ? { contentSecurityPolicy: { directives: STRIPE_SOURCES } } : {}));
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api/v1', createHealthRouter({ sequelize, clock }));

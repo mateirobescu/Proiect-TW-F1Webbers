@@ -13,6 +13,8 @@
   "dependencies": {
     "@f1/shared": "^0.1.0",
     "@fontsource-variable/archivo": "^6.0.0",
+    "@stripe/react-stripe-js": "^8.0.1",
+    "@stripe/stripe-js": "^10.5.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "jsqr": "^1.4.0",

@@ -1,5 +1,5 @@
 import { CircleAlert, Download, LoaderCircle } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError, apiFetch, downloadFile, messageOf } from '@/api/client.js';
 import { useApi } from '@/api/useApi.js';
@@ -12,6 +12,9 @@ import { count, formatDateTime, formatDuration, formatPrice, seatName } from '@/
 import NotFoundPage from '@/pages/NotFoundPage.jsx';
 import IssuedTicket, { EventFacts } from '@/tickets/IssuedTicket.jsx';
 import { useCountdown } from './useCountdown.js';
+
+// Only who pays by card needs it, so the other pages stay small.
+const CardPayment = lazy(() => import('./CardPayment.jsx'));
 
 const TITLES = {
   HELD: 'Checkout',
@@ -42,20 +45,31 @@ function SeatPrices({ seats }) {
   );
 }
 
-/** @param {{ reservation: object, onChange: (reservation: object) => void, onStale: () => void }} props */
-function Held({ reservation, onChange, onStale }) {
+/**
+ * @param {object} props
+ * @param {object} props.reservation
+ * @param {{ publishableKey: string } | null} props.cardForm `null` if payments are simulated.
+ * @param {(reservation: object) => void} props.onChange
+ * @param {() => void} props.onStale
+ */
+function Held({ reservation, cardForm, onChange, onStale }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   // While a payment is under way, its own answer says how it ended.
   const left = useCountdown(reservation, () => !busy && onStale());
   const free = reservation.totalCents === 0;
+  const byCard = !free && cardForm !== null;
 
-  async function confirm() {
+  /** @param {() => Promise<string | null>} [getCardToken] `null` if the card form says what is wrong. */
+  async function confirm(getCardToken) {
     if (busy) return;
     setBusy(true);
     setProblem('');
     try {
-      onChange((await apiFetch(`/reservations/${reservation.id}/confirm`, { method: 'POST' })).reservation);
+      const cardToken = await getCardToken?.();
+      if (cardToken === null) return setBusy(false);
+      const body = { cardToken };
+      onChange((await apiFetch(`/reservations/${reservation.id}/confirm`, { method: 'POST', body })).reservation);
     } catch (error) {
       setBusy(false);
       // Run out or cancelled meanwhile: show the real state instead of a message.
@@ -63,6 +77,27 @@ function Held({ reservation, onChange, onStale }) {
       else setProblem(messageOf(error));
     }
   }
+
+  const buttons = (pay) => (
+    <div className="mt-6 flex flex-wrap gap-3">
+      <Button size="lg" aria-disabled={busy || pay.disabled} {...pay}>
+        {busy && <LoaderCircle className="animate-spin" />}
+        {free ? 'Get the tickets' : `Pay ${formatPrice(reservation.totalCents)}`}
+      </Button>
+      <ConfirmAction
+        trigger="Cancel checkout"
+        title="Cancel this checkout?"
+        description="The seats become free for others right away."
+        confirm="Cancel checkout"
+        destructive
+        size="lg"
+        disabled={busy}
+        onConfirm={async () =>
+          onChange((await apiFetch(`/reservations/${reservation.id}/cancel`, { method: 'POST' })).reservation)
+        }
+      />
+    </div>
+  );
 
   return (
     <div className="mt-8 grid items-start gap-10 lg:grid-cols-2">
@@ -83,31 +118,34 @@ function Held({ reservation, onChange, onStale }) {
         <div className="mt-6">
           <Total cents={reservation.totalCents} />
         </div>
+        {byCard && (
+          <p className="mt-5 text-sm text-muted-foreground">
+            This is a student project and no money is taken. Do not use a real card: pay with the test card{' '}
+            <span className="font-medium whitespace-nowrap text-foreground tabular-nums">4242 4242 4242 4242</span>, any
+            future date and any security code.
+          </p>
+        )}
         {problem && (
           <Alert variant="destructive" className="mt-5">
             <CircleAlert />
             <AlertDescription>{problem}</AlertDescription>
           </Alert>
         )}
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button size="lg" aria-disabled={busy} onClick={confirm}>
-            {busy && <LoaderCircle className="animate-spin" />}
-            {free ? 'Get the tickets' : `Pay ${formatPrice(reservation.totalCents)}`}
-          </Button>
-          <ConfirmAction
-            trigger="Cancel checkout"
-            title="Cancel this checkout?"
-            description="The seats become free for others right away."
-            confirm="Cancel checkout"
-            destructive
-            size="lg"
-            disabled={busy}
-            onConfirm={async () =>
-              onChange((await apiFetch(`/reservations/${reservation.id}/cancel`, { method: 'POST' })).reservation)
-            }
-          />
-        </div>
-        {!free && (
+        {byCard ? (
+          <Suspense fallback={<p className="mt-6 text-muted-foreground">Loading the card form…</p>}>
+            <CardPayment
+              publishableKey={cardForm.publishableKey}
+              amountCents={reservation.totalCents}
+              onPay={confirm}
+              onProblem={setProblem}
+            >
+              {(ready) => buttons({ type: 'submit', disabled: !ready })}
+            </CardPayment>
+          </Suspense>
+        ) : (
+          buttons({ onClick: () => confirm() })
+        )}
+        {!free && !byCard && (
           <p className="mt-4 text-sm text-muted-foreground">
             This is a student project: the payment is simulated and no money is taken.
           </p>
@@ -238,7 +276,7 @@ function Ended({ reservation }) {
   );
 }
 
-function ReservationView({ loaded, refetch }) {
+function ReservationView({ loaded, cardForm, refetch }) {
   // The answer to a payment or cancellation, until the page is loaded again.
   const [changed, setChanged] = useState(null);
   const reservation = changed?.instead === loaded ? changed.reservation : loaded;
@@ -254,7 +292,7 @@ function ReservationView({ loaded, refetch }) {
       <h1 aria-live="polite" aria-atomic="true" className="mt-4 font-display text-3xl sm:text-4xl">
         {reservation.status === 'CANCELLED' && !reservation.confirmedAt ? 'Checkout cancelled' : TITLES[reservation.status]}
       </h1>
-      <View reservation={reservation} onChange={change} onStale={refetch} />
+      <View reservation={reservation} cardForm={cardForm} onChange={change} onStale={refetch} />
       {reservation.status !== 'HELD' && (
         <p className="mt-10">
           <Link
@@ -289,5 +327,5 @@ export default function ReservationPage() {
       </p>
     );
   }
-  return <ReservationView key={id} loaded={data.reservation} refetch={refetch} />;
+  return <ReservationView key={id} loaded={data.reservation} cardForm={data.cardForm} refetch={refetch} />;
 }

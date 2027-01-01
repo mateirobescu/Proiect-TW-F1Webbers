@@ -49,9 +49,29 @@ npm run admin:grant -- you@example.com
 ```
 That admin can then change roles and deactivate accounts in the app: account menu → **Manage accounts** (`/admin/users`). The same page closes sign-up for everybody, and opens it again.
 
-To try a reservation: open an event, pick seats (up to 20), press **Checkout**, then pay. Payments are simulated. A checkout lasts 5 minutes; set `HOLD_TTL_SECONDS` in `.env` to see one run out sooner.
+To try a reservation: open an event, pick seats (up to 20), press **Checkout**, then pay. Payments are simulated, or go through Stripe's test mode ([below](#stripe-in-test-mode)). A checkout lasts 5 minutes; set `HOLD_TTL_SECONDS` in `.env` to see one run out sooner.
 
 The SPA proxies `/api` to the API, so cookies are same-origin and no CORS setup is needed.
+
+### Stripe in test mode
+Optional. Without it, payments are simulated and need no account.
+1. Copy the two test keys from https://dashboard.stripe.com/test/apikeys into `.env`, and set `PAYMENT_PROVIDER=stripe`:
+   ```
+   PAYMENT_PROVIDER=stripe
+   STRIPE_PUBLISHABLE_KEY=pk_test_...
+   STRIPE_SECRET_KEY=sk_test_...
+   ```
+2. Start the app again. The checkout now has a card form.
+
+No real money can move: the server refuses live keys. Pay with a [test card](https://docs.stripe.com/testing), any future date and any security code:
+
+| Card | What happens |
+| :-- | :-- |
+| `4242 4242 4242 4242` | paid |
+| `4000 0000 0000 0002` | declined |
+| `4000 0027 6000 3184` | refused, because it needs a confirmation by the bank |
+
+Payments and refunds appear at https://dashboard.stripe.com/test/payments.
 
 ## Tests
 The commands cover all three workspaces.
@@ -61,7 +81,8 @@ npm run test:integration  # needs the database from `npm run db:up`
 npm run test:concurrency  # package CON: races on a real database, about 20 seconds
 npm run test:audit        # package AUD: atomicity, immutability, reconstruction, faults; about 20 seconds
 npm run test:e2e          # buys and sells tickets in a real browser; needs the database and Google Chrome
-npm test                  # everything except test:e2e
+npm run test:stripe       # the payment tests on the real Stripe, in test mode; needs the keys and the internet
+npm test                  # everything except test:e2e and test:stripe
 npm run load              # load test, about two minutes; results in docs/capacity.md
 npm run audit:check       # compares the audit log of the development database with its data
 npm run demo              # live demonstration, see docs/demo.md

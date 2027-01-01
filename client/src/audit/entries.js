@@ -42,6 +42,8 @@ const REASONS = {
   SEAT_IN_USE: 'a seat was in use',
   VALIDATION_ERROR: 'invalid values',
   DECLINED: 'the bank declined it',
+  NEEDS_BANK: 'the card needs a confirmation by the bank',
+  AMOUNT_TOO_SMALL: 'the amount is too small for a card',
   NO_ANSWER: 'no answer from the payment service',
   PROVIDER_ERROR: 'the payment service refused; it will be tried again',
 };

@@ -21,6 +21,8 @@ export function getTestEnv() {
     DATABASE_URL: pick('TEST_DATABASE_URL') ?? '',
     TEST_DATABASE_URL: pick('TEST_DATABASE_URL') ?? '',
     TEST_DATABASE_OWNER_URL: pick('TEST_DATABASE_OWNER_URL') ?? '',
+    // `npm run test:stripe` only: the other tests must not need the internet.
+    STRIPE_SECRET_KEY: process.env.TEST_STRIPE ? (pick('STRIPE_SECRET_KEY') ?? '') : '',
     // For tests that make a database of their own (load/database.js).
     DATABASE_OWNER_URL: pick('TEST_DATABASE_OWNER_URL') ?? '',
   };

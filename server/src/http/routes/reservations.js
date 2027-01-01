@@ -1,4 +1,4 @@
-import { RESERVATION_STATUSES, ROLES, createHoldSchema, pageQueryFields } from '@f1/shared';
+import { RESERVATION_STATUSES, ROLES, confirmSchema, createHoldSchema, pageQueryFields } from '@f1/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ticketsFileName, ticketsPdf } from '../../tickets/pdf.js';
@@ -63,7 +63,8 @@ export function createReservationsRouter({ reservations, config }) {
     res.json(await reservations.list(req.user, req.valid.query));
   });
   router.get('/reservations/:id', users, validate({ params }), async (req, res) => {
-    res.json({ reservation: await reservations.get(req.user, req.valid.params.id) });
+    const reservation = await reservations.get(req.user, req.valid.params.id);
+    res.json({ reservation, cardForm: reservations.cardForm });
   });
   router.get('/reservations/:id/tickets.pdf', users, validate({ params, query: pdfQuery }), async (req, res) => {
     const reservation = await reservations.getConfirmed(req.user, req.valid.params.id);
@@ -71,8 +72,8 @@ export function createReservationsRouter({ reservations, config }) {
     const pdf = await ticketsPdf({ reservation, holder, timeZone: req.valid.query.timeZone });
     res.attachment(ticketsFileName(reservation.event.title)).send(pdf);
   });
-  router.post('/reservations/:id/confirm', users, validate({ params }), async (req, res) => {
-    res.json({ reservation: await reservations.confirm(context(req), req.valid.params.id) });
+  router.post('/reservations/:id/confirm', users, validate({ params, body: confirmSchema }), async (req, res) => {
+    res.json({ reservation: await reservations.confirm(context(req), req.valid.params.id, req.valid.body) });
   });
   router.post('/reservations/:id/cancel', users, validate({ params }), async (req, res) => {
     res.json({ reservation: await reservations.cancel(context(req), req.valid.params.id) });

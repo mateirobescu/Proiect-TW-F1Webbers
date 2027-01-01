@@ -15,9 +15,10 @@ export function createSilentLogger() {
  * Builds an app for tests with a fake clock, a silent logger and a mock payment
  * provider that gives up after 50 ms instead of seconds.
  *
- * @param {{ sequelize: object, env?: Record<string, string> }} options
+ * @param {{ sequelize: object, env?: Record<string, string>, cardForm?: object }} options With a
+ *   `cardForm` the provider asks for a card, as Stripe does.
  */
-export function buildTestApp({ sequelize, env = {} }) {
+export function buildTestApp({ sequelize, env = {}, cardForm }) {
   const config = loadConfig({
     NODE_ENV: 'test',
     DATABASE_URL: 'postgres://unused',
@@ -26,7 +27,7 @@ export function buildTestApp({ sequelize, env = {} }) {
   });
   const clock = new FakeClock();
   const logger = createSilentLogger();
-  const payments = createMockProvider();
+  const payments = Object.assign(createMockProvider(), { cardForm });
   const services = createServices({
     sequelize,
     clock,

@@ -1,26 +1,33 @@
 import { createMockProvider } from './mock.js';
+import { createStripeProvider } from './stripe.js';
 
 /**
  * @typedef {object} PaymentProvider Contract of every adapter (architecture.md §7).
  *   A call that throws means "no answer": the outcome is unknown and the same
  *   call may be repeated with the same idempotency key.
  * @property {string} name Stored with each payment.
+ * @property {{ publishableKey: string }} [cardForm] Present if the buyer types a card into a
+ *   form of the provider. `createPayment` then needs the `cardToken` of that form.
+ * @property {(payment: { amountCents: number, reservationId: string, idempotencyKey: string, cardToken?: string })
+ *   => Promise<{ status: 'SUCCEEDED' | 'FAILED', providerRef: string | null,
+ *     reason?: 'DECLINED' | 'NEEDS_BANK' | 'AMOUNT_TOO_SMALL' }>} createPayment
+ *   Once it answered `FAILED`, this payment can never succeed any more.
  * @property {(payment: { amountCents: number, reservationId: string, idempotencyKey: string })
- *   => Promise<{ status: 'SUCCEEDED' | 'FAILED', providerRef: string }>} createPayment
- * @property {(payment: { idempotencyKey: string })
  *   => Promise<{ status: 'SUCCEEDED' | 'FAILED', providerRef: string } | null>} findPayment
- *   What became of an earlier `createPayment`, or `null` if it never arrived.
+ *   What became of an earlier `createPayment`, or `null` if it never arrived. If it is unpaid, it stays so.
  * @property {(refund: { providerRef: string, idempotencyKey: string })
  *   => Promise<{ status: 'REFUNDED' | 'FAILED' }>} refund
  */
 
 /**
- * @param {{ paymentProvider: string }} config
+ * @param {{ paymentProvider: string, stripeSecretKey?: string, stripePublishableKey?: string }} config
  * @returns {PaymentProvider}
  */
-export function createPaymentProvider({ paymentProvider }) {
-  if (paymentProvider === 'mock') return createMockProvider();
-  throw new Error(`PAYMENT_PROVIDER=${paymentProvider} is not built yet. Use "mock".`);
+export function createPaymentProvider({ paymentProvider, stripeSecretKey, stripePublishableKey }) {
+  if (paymentProvider === 'stripe') {
+    return createStripeProvider({ secretKey: stripeSecretKey, publishableKey: stripePublishableKey });
+  }
+  return createMockProvider();
 }
 
 /**
@@ -54,6 +61,7 @@ export function withRetries(provider, { timeoutMs = 5000, attempts = 3 } = {}) {
   };
   return {
     name: provider.name,
+    cardForm: provider.cardForm,
     createPayment: call('createPayment'),
     findPayment: call('findPayment'),
     refund: call('refund'),

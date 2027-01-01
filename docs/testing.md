@@ -119,6 +119,8 @@ W1.1–W1.6, W2.1–W2.4 as listed; plus: hold limits (`MAX_SEATS_PER_RESERVATIO
 ### 5.6 Payment integration (mock provider)
 Success path; **decline** (reservation stays `HELD`, `PAYMENT_FAILED`, audited); **timeout** (bounded retries, no duplicate charge, state coherent, retry with same idempotency key succeeds once); **duplicate response** from provider handled once; **payment succeeds but hold expired meanwhile** → automatic refund recorded, reservation not confirmed, `HOLD_EXPIRED`, audited; refund failure on cancel is recorded and retriable.
 
+**Stripe:** `unit/stripe.test.js` tests our adapter on a stand-in (`helpers/fakeStripe.js`) with the answers that the real one gave. `npm run test:stripe` runs the same cases on the real Stripe with the test key from `.env`, which shows whether the stand-in still tells the truth. `integration/reservations.test.js` covers the card token: needed, checked, passed on and never stored.
+
 ### 5.7 Expiry
 Using `FakeClock`: a hold past `expires_at` is rejected on confirm even though the sweeper never ran (FR-R4, lazy check); the **sweeper** expires a batch and frees seats; lazy expiry inside a new hold on the same seat (CON-7); sweeper run twice is idempotent (no duplicate audit entries); expired holds counted out of `MAX_ACTIVE_HOLDS`.
 
@@ -224,7 +226,7 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 
 | Code | Statements | Branches | Tests |
 | :-- | --: | --: | :-- |
-| **Server** (`server/src`) | **99.0 %** (1343 of 1357) | **96.1 %** (624 of 649) | 394 |
+| **Server** (`server/src`) | **98.9 %** (1400 of 1415) | **96.2 %** (665 of 691) | 418 |
 | Shared rules (`shared/src`) | 98.8 % (79 of 80) | 85.3 % (29 of 34) | 36 |
 | Browser code (`client/src`) | 12.1 % (156 of 1286) | 7.7 % (81 of 1047) | 23 |
 
@@ -242,10 +244,10 @@ Measured on 2027-01-01 with Vitest and its V8 coverage provider.
 | `src/server.js` | Connects tested parts and starts listening. Every end-to-end run starts it. |
 | `src/cli/**` | `seed.js`, `grantAdmin.js` and `auditCheck.js` only call services that have tests. What `seed.js` adds (`demoData.js`) has tests too (`audit/auditCheck.test.js`), and every end-to-end run starts it. |
 
-Of what is counted, 14 statements never ran:
+Of what is counted, 15 statements never ran:
 
 - **1** is the `down` of a migration (`db/migrate.js`).
-- **6** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (2, or 3 in some runs), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
+- **7** are for cases that our own code should prevent or that a race must hit exactly: audit entries outside a transaction (2), two requests that settle the same payment in the same instant (3, or 2 in some runs), a double seat that only the database stops, stopping the server while the sweeper runs. CON-5, 6, 8 and 9 run such races, but did not hit these lines.
 - **7** are ordinary: confirming or cancelling a reservation that does not exist, the successful answer of `GET /layout-templates`, publishing a draft after the capacity limit was lowered (2), the real clock, which tests replace, a refund while the provider is unreachable, and other methods than `GET` on a page address.
 
 The branches that never ran are these cases too, and fallback values.
@@ -260,7 +262,7 @@ The branches that never ran are these cases too, and fallback values.
 | **Pages of admins** in a browser: changing accounts, filtering the audit log; for organizers, drawing rows and sections by hand | A page breaks although the API works, for example an admin cannot change a role. | Low to medium | E2E-3 covers the way of an organizer from a draft to the entrance, E2E-4 closing sign-up. The API behind the other pages has tests, the pages have none. Another end-to-end test would close it. |
 | **Other browsers** than Chrome | Layout or dialogs differ in Safari and Firefox. Nearly every browser on an iPhone is Safari underneath. | Medium | Not tried. Playwright can run the same tests in both. |
 | **The camera at the entrance** | The scanner does not start or does not read a ticket, and there is a queue. | Medium | Tests cover that a decoder reads our QR codes and that one ticket in front of the camera counts once. No test opens a camera. The code can also be typed. Try it on the phone that will be used. |
-| **A real payment provider** | Real providers confirm later and through webhooks. Our flow expects the answer at once. | Low now, high with real money | Only the mock exists, and the server refuses to start with `PAYMENT_PROVIDER=stripe` (tested). Declines, lost answers and failed refunds are tested with the mock. |
+| **Stripe** | Its rules can change, and the automatic tests use a stand-in for it. Cards that need 3D Secure are refused, and there are no webhooks. | Low with test keys, high with real money | `npm run test:stripe` runs the same 8 cases on the real Stripe in test mode, in about 5 seconds: all passed on 2027-01-01. Tried by hand in a browser the same day: a declined card, a 3D Secure card, a payment with Enter, a refund, the phone width, both themes, and Stripe unreachable. The server refuses live keys (tested). |
 | **Database outage** | The server stops, or does not recover. | Low | Tried by hand: with the database gone for 15 seconds, requests answered `500` and the health check `503`. The next request after it came back worked, without a restart. Only the health check has a test. |
 | **Several servers at once** | Clocks that differ move the end of a checkout. Login and checkout limits are counted per process, so each server would allow the full number. | Low: we run one | Seats stay safe, because the database guards them (INV-1). Needs shared counters and the clock of the database before a second server starts. |
 | **Undoing a migration** | `down` fails when we need it. | Low | Tried by hand on an empty database: all seven undone and applied again, with the same number of columns, indexes, constraints and rights. Undoing them deletes data, so on the server a copy of the database is the way back. |
@@ -294,4 +296,3 @@ The branches that never ran are these cases too, and fallback values.
 - Final choice of lint/format setup and whether CI runs on every push or only on pull requests.
 - Whether frontend component tests stay "light" or are expanded if coverage of the SeatMap logic is low.
 - Whether a throwaway negative-control run (§6.3) is automated or documented as a manual experiment.
-- Stripe adapter testing (sandbox-only, manual) once it exists.

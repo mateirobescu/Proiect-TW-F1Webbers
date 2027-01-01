@@ -39,11 +39,22 @@ describe('config', () => {
     expect(() => loadConfig({ ...base, MAX_ACTIVE_HOLDS: '0' })).toThrow(/MAX_ACTIVE_HOLDS/);
   });
 
-  it('requires a Stripe key only when the Stripe provider is selected', () => {
-    expect(() => loadConfig({ ...base, PAYMENT_PROVIDER: 'stripe' })).toThrow(/STRIPE_SECRET_KEY/);
-    expect(
-      loadConfig({ ...base, PAYMENT_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_test_x' }).paymentProvider,
-    ).toBe('stripe');
+  const stripeKeys = { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x' };
+
+  it.each(Object.keys(stripeKeys))('requires %s only when the Stripe provider is selected', (name) => {
+    const env = { ...base, ...stripeKeys, PAYMENT_PROVIDER: 'stripe' };
+    expect(loadConfig(env).paymentProvider).toBe('stripe');
+    expect(() => loadConfig({ ...env, [name]: '' })).toThrow(new RegExp(`${name}: required`));
+    expect(loadConfig({ ...base, [name]: '' }).paymentProvider).toBe('mock');
+  });
+
+  it.each([
+    ['STRIPE_SECRET_KEY', 'sk_live_x'],
+    ['STRIPE_SECRET_KEY', 'pk_test_x'],
+    ['STRIPE_PUBLISHABLE_KEY', 'pk_live_x'],
+    ['STRIPE_PUBLISHABLE_KEY', 'sk_test_x'],
+  ])('refuses %s=%s: live keys take real money, and a secret key must not reach the browser', (name, key) => {
+    expect(() => loadConfig({ ...base, ...stripeKeys, [name]: key })).toThrow(/Only test keys/);
   });
 
   it('requires a long session secret in production', () => {

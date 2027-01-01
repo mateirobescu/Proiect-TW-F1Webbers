@@ -195,7 +195,7 @@ Base path `/api/v1`, JSON only, session cookie auth. Collections return `{ data,
 | `POST /events/:id/reservations` | attendee+ | hold; header `Idempotency-Key`; body `{ seatIds: [], places: [{ sectionId, quantity }] }`, either or both; `201`, or `200` when the key was used before |
 | `GET /reservations` · `GET /reservations/:id` | owner | own reservations (`status, sort` (`createdAt`, `startsAt`)`, order, page, pageSize`); a hold past its time is shown as `EXPIRED` even before it is stored |
 | `GET /reservations/:id/tickets.pdf` | owner | the tickets as a PDF with QR codes, three to an A4 page (FR-T3); `timeZone` for the start time (default `Europe/Bucharest`); `409` unless `CONFIRMED` |
-| `POST /reservations/:id/confirm` · `POST /reservations/:id/cancel` | owner (cancel also organizer/admin) | transitions |
+| `POST /reservations/:id/confirm` · `POST /reservations/:id/cancel` | owner (cancel also organizer/admin) | transitions; confirm takes `{ cardToken }` if `GET /reservations/:id` answered a `cardForm` |
 | `GET /reservations/:id/history` | owner, organizer (own event), admin | audit timeline (FR-U5) |
 | `GET /tickets` · `GET /tickets/:id` | owner | own issued tickets, `VALID` or `CANCELLED` (FR-T1); list: `q` (event name)`, status, sort` (`startsAt`)`, order, page, pageSize`, without codes; the code is only on a single ticket, while it is `VALID` |
 | `GET /tickets/:id/history` | owner, organizer (own event), admin | audit timeline of one ticket (FR-U5) |
@@ -227,14 +227,21 @@ Stable error codes (initial set): `VALIDATION_ERROR`, `UNAUTHENTICATED`, `INVALI
 
 ```js
 // payments/index.js (contract)
-createPayment({ amountCents, reservationId, idempotencyKey })
-  → { status: 'SUCCEEDED' | 'FAILED', providerRef }
-findPayment({ idempotencyKey }) → the same, or null if it never arrived
+cardForm → { publishableKey }, or nothing if no card is needed
+createPayment({ amountCents, reservationId, idempotencyKey, cardToken })
+  → { status: 'SUCCEEDED' | 'FAILED', providerRef, reason }
+findPayment({ amountCents, reservationId, idempotencyKey }) → the same, or null if it never arrived
 refund({ providerRef, idempotencyKey }) → { status: 'REFUNDED' | 'FAILED' }
 ```
 
 - **Mock** (`PAYMENT_PROVIDER=mock`, default): deterministic and scriptable by test (success, decline, provider unreachable, no answer after the charge). Used by all tests, CI and load tests.
-- **Stripe** (`PAYMENT_PROVIDER=stripe`): test keys only; built after the mock works. Stripe is asynchronous, so it will need a webhook handler and probably a `PAYMENT_PENDING` reservation state (open sub-question of D2).
+- **Stripe** (`PAYMENT_PROVIDER=stripe`): test keys only; the server does not start with live ones.
+  1. `GET /reservations/:id` also answers `cardForm`. The page shows Stripe's Payment Element, which sends the card to Stripe and returns a **confirmation token**. Our API gets only this token, and stores it nowhere.
+  2. The server opens a PaymentIntent under our idempotency key and confirms it with the token. Repeating the first call finds the same PaymentIntent, and Stripe charges one only once, so a lost answer is never paid twice, also with a new token.
+  3. If the card is refused, the server cancels the PaymentIntent before it reports `FAILED`. Otherwise a second request still under way could pay it, next to the buyer's new attempt.
+  4. Cards that need 3D Secure are refused (`error_on_requires_action`), so the answer is always final, without webhooks and without a state for "waiting" (D2).
+  - Payments made with the mock before the switch are marked as refunded without asking Stripe. Switching back while Stripe payments are open would do the same to them; refund these in the dashboard of Stripe.
+  - The Content-Security-Policy allows `js.stripe.com`, `hooks.stripe.com` and `api.stripe.com` only with this provider.
 - The service layer depends only on the interface. Calls have a time limit of 5 s and up to 3 attempts with the same idempotency key; a failed payment leaves the reservation `HELD` and is audited.
 
 ## 8. Frontend design
@@ -271,7 +278,7 @@ Every data view implements loading, empty and error states (general spec §3.5).
 | `MAX_CAPACITY` | `5000` | seats per event |
 | `SWEEP_INTERVAL_SECONDS` | `10` | expiry sweeper period |
 | `PAYMENT_PROVIDER` | `mock` | `mock` or `stripe` |
-| `STRIPE_SECRET_KEY` etc. | unset | test keys, optional |
+| `STRIPE_PUBLISHABLE_KEY` / `STRIPE_SECRET_KEY` | unset | test keys, needed with `stripe`; live keys are refused |
 
 Config is parsed and validated once at startup; the app refuses to start on invalid values.
 
@@ -302,7 +309,7 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 | Lock contention on hot seats lowers throughput | measured: no waiting worth mentioning ([capacity.md](capacity.md)) |
 | Reservation/ticket status drift (tickets mirror the reservation) | cascading foreign key and generated column + invariant queries in tests |
 | A `HELD` ticket leaking to users as if it were a real ticket | list and detail only return `VALID`/`CANCELLED` tickets of reservations that were confirmed; `code` only serialized when `VALID`; negative tests in `integration/tickets.test.js` |
-| Payment succeeds after hold expires | automatic refund and audit (tested with the mock); revisit with Stripe |
+| Payment succeeds after hold expires | automatic refund and audit (tested with the mock; the refund itself also with Stripe) |
 | Clock skew with multiple instances | documented limitation; DB `now()` is the alternative |
 | Extra libraries (Zod, argon2, helmet, PDFKit with fontkit, uqr for QR codes (jsQR reads them, loaded only on the check-in page), the Archivo and DejaVu font packages, Tailwind CSS, shadcn/ui, lucide-react; React Router and Sequelize are required/standard) | each is justified above; list them in the README. TanStack Query is deferred and may be added later |
 

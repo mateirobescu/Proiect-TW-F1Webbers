@@ -177,12 +177,12 @@ Terminal states: `EXPIRED`, `CANCELLED`. Anything not drawn is rejected with `40
 
 ## 7. External integration (general spec §3.7)
 
-Payments go through a **payment-provider interface** (`createPayment`, `refund`) with an explicit contract (amount, reservation id, idempotency key → `SUCCEEDED` / `PENDING` / `FAILED`) and two adapters:
+Payments go through a **payment-provider interface** (`createPayment`, `refund`) with an explicit contract (amount, reservation id, idempotency key, and a card token if the provider has a card form → `SUCCEEDED` / `FAILED`) and two adapters:
 
 - **Mock provider (default):** local, deterministic, configurable to delay, fail, time out or return duplicates. Used by all automated tests, CI and load tests, so the project is fully reproducible with no accounts or keys.
-- **Stripe test-mode adapter (opt-in):** enabled by environment variables (`PAYMENT_PROVIDER=stripe`, Stripe test keys). Test-mode only, never real money; keys are never committed.
+- **Stripe test-mode adapter (opt-in):** enabled by environment variables (`PAYMENT_PROVIDER=stripe`, Stripe test keys). Test mode only, never real money: the server refuses to start with live keys. Keys are never committed. The buyer types the card into a form of Stripe, so card numbers never reach our server.
 
-The main app calls the provider with a timeout. A payment failure leaves the reservation `HELD` (until expiry) and is audited. Stripe confirms asynchronously, so the Stripe adapter will require a `PAYMENT_PENDING` state and a rule for "payment succeeded after the hold expired" (automatic refund + audit); this is decided when the adapter is started (see D2).
+The main app calls the provider with a timeout. A payment failure leaves the reservation `HELD` (until expiry) and is audited. A payment that succeeds after the hold ran out is refunded automatically and audited. Only cards are accepted, and only those that Stripe can charge at once: a card that needs a confirmation by the bank (3D Secure) is refused with an explanation. So no `PAYMENT_PENDING` state and no webhook is needed (see D2).
 
 ## 8. Business invariants (enforced at server/database boundary)
 
@@ -236,7 +236,7 @@ Locally validated QR codes on tickets. **Built:** tickets carry the QR code (FR-
 | ID | Topic | Status | Decision / current default |
 | :-- | :-- | :-- | :-- |
 | **D1** | Seats | **Decided** | Seat rows materialized from a JSON **seat layout** (predefined templates + custom JSON), rendered as a seat map by the SPA (section 4.9). `STANDING` zones are included. |
-| **D2** | External integration | **Direction decided** | Payment-provider interface with a **mock** adapter (default, used by tests/CI/load tests) and an opt-in **Stripe test-mode** adapter (section 7). Build the mock first. *Still open:* whether to add a `PAYMENT_PENDING` state when the Stripe adapter is started. |
+| **D2** | External integration | **Decided** | Payment-provider interface with a **mock** adapter (default, used by tests/CI/load tests) and an opt-in **Stripe test-mode** adapter (section 7). No `PAYMENT_PENDING` state: the server confirms the payment itself and refuses cards that need 3D Secure. Real money would need that state and webhooks. |
 | **D3** | Sessions | **Decided (for now)** | **Server-side session** stored in the database, referenced by an httpOnly cookie. JWT only if a need appears. |
 | **D4** | Hold expiry | **Decided** | **Lazy `expires_at` check inside every guarded write + periodic sweeper** (~10 s), so correctness never depends on the sweeper. |
 | **D5** | Database and concurrency | **Decided** (instructor approved) | **PostgreSQL** via Sequelize (row locks, partial unique indexes, `REVOKE UPDATE/DELETE` on the audit table), run with `docker-compose`. Instructor approval obtained, as the spec requires for a database other than SQLite; the CON ADR documents SQLite as the rejected alternative. |

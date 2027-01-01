@@ -19,6 +19,12 @@ const SWEEP_BATCH = 100;
 
 const SORT_SQL = { createdAt: 'r.created_at', startsAt: 'e.starts_at' };
 
+const PAYMENT_PROBLEMS = {
+  DECLINED: 'The payment was declined.',
+  NEEDS_BANK: 'This card needs a confirmation by the bank, which we do not support. Please use another card.',
+  AMOUNT_TOO_SMALL: 'This amount is too small to be paid by card.',
+};
+
 const notFound = () => new AppError('NOT_FOUND', 'Reservation not found');
 
 /**
@@ -186,13 +192,14 @@ export function createReservationService({ sequelize, models, audit, clock, conf
    * slow provider blocks nobody.
    * @throws {AppError} `PAYMENT_FAILED` if declined, `SERVICE_UNAVAILABLE` without an answer
    */
-  async function takePayment(ctx, reservation, payment) {
+  async function takePayment(ctx, reservation, payment, cardToken) {
     let answer;
     try {
       answer = await payments.createPayment({
         amountCents: payment.amountCents,
         reservationId: reservation.id,
         idempotencyKey: payment.id,
+        cardToken,
       });
     } catch {
       // It may or may not have gone through. The payment stays PENDING, so the
@@ -207,6 +214,7 @@ export function createReservationService({ sequelize, models, audit, clock, conf
       );
     }
     if (answer.status === 'SUCCEEDED') return answer;
+    const { reason = 'DECLINED' } = answer;
 
     await sequelize.transaction(async (transaction) => {
       const changed = await select(
@@ -216,10 +224,13 @@ export function createReservationService({ sequelize, models, audit, clock, conf
         transaction,
       );
       if (changed.length === 0) return;
-      const failure = { outcome: 'FAILED', reason: 'DECLINED' };
+      const failure = { outcome: 'FAILED', reason };
       await audit.record(transaction, ctx, aboutPayment(reservation, payment, 'PAYMENT_FAILED', failure));
     });
-    throw new AppError('PAYMENT_FAILED', 'The payment was declined. Your seats are still yours until the time runs out.');
+    throw new AppError(
+      'PAYMENT_FAILED',
+      `${PAYMENT_PROBLEMS[reason]} Your seats are still yours until the time runs out.`,
+    );
   }
 
   /**
@@ -330,6 +341,9 @@ export function createReservationService({ sequelize, models, audit, clock, conf
   const view = async (id) => (await detail(id)).view;
 
   return {
+    /** What the checkout page needs to ask for a card, or `null` if payments are simulated. */
+    cardForm: payments.cardForm ?? null,
+
     /**
      * Holds seats for a few minutes, all of them or none (FR-R1, FR-R2).
      *
@@ -437,10 +451,13 @@ export function createReservationService({ sequelize, models, audit, clock, conf
      * Pays for a hold and turns it into tickets (FR-R3). Repeating the request
      * returns the same tickets and takes no second payment (FR-R6).
      *
+     * @param {import('./audit.js').Context} ctx
+     * @param {string} id
+     * @param {{ cardToken?: string }} [card] Needed if the payment provider has a `cardForm`.
      * @throws {AppError} `NOT_FOUND`, `FORBIDDEN`, `HOLD_EXPIRED`, `INVALID_TRANSITION`,
-     *   `PAYMENT_FAILED`, `SERVICE_UNAVAILABLE`
+     *   `VALIDATION_ERROR`, `PAYMENT_FAILED`, `SERVICE_UNAVAILABLE`
      */
-    async confirm(ctx, id) {
+    async confirm(ctx, id, { cardToken } = {}) {
       const attempt = aboutReservation({ id }, 'RESERVATION_CONFIRMED');
       return storingExpiry(ctx, id, async () => {
         const { reservation, payment, done } = await retryDeadlocks(() =>
@@ -448,12 +465,15 @@ export function createReservationService({ sequelize, models, audit, clock, conf
             const { reservation, to } = await lockFor('confirm', ctx, id, transaction);
             if (to === null) return { done: true };
             const free = reservation.totalCents === 0;
+            if (!free && payments.cardForm && !cardToken) {
+              throw new AppError('VALIDATION_ERROR', 'The card details are missing');
+            }
             return { reservation, payment: free ? null : await openPayment(ctx, reservation, transaction) };
           }),
         );
         if (done) return view(id);
 
-        const charge = payment && (await takePayment(ctx, reservation, payment));
+        const charge = payment && (await takePayment(ctx, reservation, payment, cardToken));
         const status = await completeConfirmation(ctx, reservation, payment, charge);
         if (status === 'CONFIRMED') return view(id);
 

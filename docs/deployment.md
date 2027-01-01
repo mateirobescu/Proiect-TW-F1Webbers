@@ -98,6 +98,18 @@ To compare the audit log with the data, at any time:
 docker compose exec tickets node server/src/cli/auditCheck.js
 ```
 
+## Payments with Stripe
+
+Payments are simulated until you choose Stripe. Put the **test** keys (README, "Stripe in test mode") into `~/tickets/.env` on the server with an editor, so that they do not end up in the history of the shell:
+
+```
+PAYMENT_PROVIDER=stripe
+STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_SECRET_KEY=sk_test_...
+```
+
+Then `docker compose up -d --wait`. Visitors can then pay only with test cards. To go back, set `PAYMENT_PROVIDER=mock` and run the command again.
+
 ## Backup
 
 ```bash

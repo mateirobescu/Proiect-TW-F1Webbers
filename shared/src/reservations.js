@@ -6,6 +6,11 @@ export const RESERVATION_STATUSES = Object.freeze(['HELD', 'CONFIRMED', 'EXPIRED
 /** Of tickets that were issued (FR-T1). The seats of a checkout have the status of the checkout, but are not tickets yet. */
 export const TICKET_STATUSES = Object.freeze(['VALID', 'CANCELLED']);
 
+/** Body of a payment. The token stands for a card that the buyer gave to the payment provider, not to us. */
+export const confirmSchema = z
+  .strictObject({ cardToken: z.string().regex(/^ctoken_[A-Za-z0-9_]{1,200}$/, 'Not a card token').optional() })
+  .default({});
+
 const unique = (values) => new Set(values).size === values.length;
 
 /**

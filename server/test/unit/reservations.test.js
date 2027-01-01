@@ -86,9 +86,11 @@ describe('payment provider', () => {
     expect((await provider.createPayment(input)).status).toBe('FAILED');
   });
 
-  it('refuses to start with a provider that does not exist yet', () => {
+  it('is the configured one', () => {
     expect(createPaymentProvider({ paymentProvider: 'mock' }).name).toBe('mock');
-    expect(() => createPaymentProvider({ paymentProvider: 'stripe' })).toThrow(/not built yet/);
+    const keys = { stripeSecretKey: 'sk_test_x', stripePublishableKey: 'pk_test_x' };
+    const stripe = withRetries(createPaymentProvider({ paymentProvider: 'stripe', ...keys }));
+    expect(stripe).toMatchObject({ name: 'stripe', cardForm: { publishableKey: 'pk_test_x' } });
   });
 });
 

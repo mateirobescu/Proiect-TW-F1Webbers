@@ -12,7 +12,7 @@ export default defineConfig({
   // Same alias as jsconfig.json, which editors and the shadcn CLI read.
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Imported on demand. Found only then, it would make the dev server reload the page.
-  optimizeDeps: { include: ['jsqr'] },
+  optimizeDeps: { include: ['jsqr', '@stripe/react-stripe-js', '@stripe/stripe-js/pure'] },
   server: {
     port: 5173,
     proxy: {

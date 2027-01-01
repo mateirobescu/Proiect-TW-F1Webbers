@@ -39,7 +39,11 @@ export function createPaymentSettler({ sequelize, select, audit, clock, payments
   async function settleOne(ctx, payment) {
     let { providerRef } = payment;
     if (payment.status === 'PENDING') {
-      const found = await payments.findPayment({ idempotencyKey: payment.id });
+      const found = await payments.findPayment({
+        amountCents: payment.amountCents,
+        reservationId: payment.reservationId,
+        idempotencyKey: payment.id,
+      });
       if (found?.status !== 'SUCCEEDED') {
         await finish(ctx, payment, { status: 'FAILED', from: ['PENDING'], outcome: 'FAILED', reason: 'NEVER_ARRIVED' });
         return 'nothing to refund';

@@ -2,6 +2,16 @@ import { z } from 'zod';
 
 const positiveInt = (fallback) => z.coerce.number().int().positive().default(fallback);
 
+/** Unset, or empty as Docker Compose passes what is not set. Anything but a test key is refused. */
+const testKey = (...prefixes) =>
+  z
+    .string()
+    .trim()
+    .refine((key) => key === '' || prefixes.some((prefix) => key.startsWith(prefix)), {
+      message: `Only test keys are allowed (${prefixes.join(' or ')})`,
+    })
+    .optional();
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: positiveInt(3000),
@@ -20,7 +30,8 @@ const envSchema = z.object({
   MAX_CAPACITY: positiveInt(5000),
   SWEEP_INTERVAL_SECONDS: positiveInt(10),
   PAYMENT_PROVIDER: z.enum(['mock', 'stripe']).default('mock'),
-  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_SECRET_KEY: testKey('sk_test_', 'rk_test_'),
+  STRIPE_PUBLISHABLE_KEY: testKey('pk_test_'),
 });
 
 /** Thrown when the environment does not describe a valid configuration. */
@@ -57,6 +68,7 @@ export class ConfigError extends Error {
  *   sweepIntervalSeconds: number,
  *   paymentProvider: 'mock' | 'stripe',
  *   stripeSecretKey: string | undefined,
+ *   stripePublishableKey: string | undefined,
  * }>} Immutable configuration object.
  * @throws {ConfigError} If any variable is missing or invalid.
  */
@@ -68,8 +80,8 @@ export function loadConfig(env = process.env) {
   const v = parsed.data;
 
   const problems = [];
-  if (v.PAYMENT_PROVIDER === 'stripe' && !v.STRIPE_SECRET_KEY) {
-    problems.push('STRIPE_SECRET_KEY: required when PAYMENT_PROVIDER=stripe');
+  for (const name of ['STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY']) {
+    if (v.PAYMENT_PROVIDER === 'stripe' && !v[name]) problems.push(`${name}: required when PAYMENT_PROVIDER=stripe`);
   }
   if (v.NODE_ENV === 'production' && v.SESSION_SECRET.length < 32) {
     problems.push('SESSION_SECRET: must be at least 32 characters in production');
@@ -95,5 +107,6 @@ export function loadConfig(env = process.env) {
     sweepIntervalSeconds: v.SWEEP_INTERVAL_SECONDS,
     paymentProvider: v.PAYMENT_PROVIDER,
     stripeSecretKey: v.STRIPE_SECRET_KEY,
+    stripePublishableKey: v.STRIPE_PUBLISHABLE_KEY,
   });
 }

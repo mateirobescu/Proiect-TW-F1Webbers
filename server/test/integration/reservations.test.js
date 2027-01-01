@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auditEntries, signUp } from '../helpers/accounts.js';
 import { exec, openDatabase, rows } from '../helpers/db.js';
 import { makeEvent, tinyLayout } from '../helpers/events.js';
@@ -360,6 +360,53 @@ describe('FR-R3: confirming', () => {
     expect(await paymentsOf(id)).toEqual([{ status: 'REFUNDED' }]);
     expect((await freePlaces(event)).A).toBe(8);
     await assertInvariants(db, event.id);
+  });
+});
+
+describe('FR-R3: paying by card, in a form of the payment provider', () => {
+  const cardForm = { publishableKey: 'pk_test_x' };
+  let shop;
+  beforeAll(() => {
+    shop = buildTestApp({ sequelize: db, cardForm });
+  });
+  const pay = (user, id, body) => user.agent.post(`${API}/reservations/${id}/confirm`).send(body);
+  const checkout = async (overrides) => {
+    const user = await signUp({ app: shop.app, db });
+    const event = await newEventWithSeats(overrides);
+    return { user, event, id: (await held(user, event)).id };
+  };
+
+  it('tells the page which form to show, and passes the card on without keeping it', async () => {
+    const { user, event, id } = await checkout();
+    expect((await read(user, id)).body.cardForm).toEqual(cardForm);
+    const seen = vi.spyOn(shop.payments, 'createPayment');
+    expect((await pay(user, id, { cardToken: 'ctoken_abc' })).body.reservation.status).toBe('CONFIRMED');
+    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ cardToken: 'ctoken_abc', reservationId: id }));
+    expect(JSON.stringify(await rows(db, 'SELECT * FROM audit_log WHERE reservation_id = :id', { id }))).not.toContain('ctoken');
+    await assertInvariants(db, event.id);
+  });
+
+  it.each([[{}], [{ cardToken: '4242424242424242' }], [{ cardToken: 'ctoken_a', amount: 1 }]])(
+    'refuses %j before any payment is stored',
+    async (body) => {
+      const { user, id } = await checkout();
+      expect(refusal(await pay(user, id, body))).toEqual([400, 'VALIDATION_ERROR']);
+      expect(await paymentsOf(id)).toEqual([]);
+      expect((await read(user, id)).body.reservation.status).toBe('HELD');
+    },
+  );
+
+  it.each([
+    ['NEEDS_BANK', /confirmation by the bank/],
+    ['AMOUNT_TOO_SMALL', /too small/],
+  ])('says why a card was refused: %s', async (reason, message) => {
+    const { user, id } = await checkout();
+    vi.spyOn(shop.payments, 'createPayment').mockResolvedValueOnce({ status: 'FAILED', providerRef: null, reason });
+    const res = await pay(user, id, { cardToken: 'ctoken_abc' });
+    expect(refusal(res)).toEqual([422, 'PAYMENT_FAILED']);
+    expect(res.body.error.message).toMatch(message);
+    const [failed] = await rows(db, "SELECT reason FROM audit_log WHERE reservation_id = :id AND action = 'PAYMENT_FAILED'", { id });
+    expect(failed.reason).toBe(reason);
   });
 });
 

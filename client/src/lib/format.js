@@ -1,5 +1,5 @@
-/** Prices are integers in minor units everywhere; this is the only place that knows the currency. */
-const CURRENCY = 'RON';
+import { CURRENCY } from '@f1/shared';
+
 const money = new Intl.NumberFormat('en-GB', {
   style: 'currency',
   currency: CURRENCY,
