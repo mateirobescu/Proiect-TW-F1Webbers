@@ -1,0 +1,15 @@
+# Only what the image needs. `.env` must never end up in it.
+*
+!package.json
+!package-lock.json
+!shared/package.json
+!shared/src
+!server/package.json
+!server/src
+!client/package.json
+!client/index.html
+!client/vite.config.js
+!client/jsconfig.json
+!client/public
+!client/src
+**/.DS_Store

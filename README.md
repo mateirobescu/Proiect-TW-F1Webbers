@@ -19,6 +19,7 @@ server/   Express API, Sequelize, migrations, tests
 client/   React + Vite single-page app
 shared/   Zod schemas used by both sides (accounts, events, reservations, seat layout, pagination)
 docker/   database initialisation (roles, databases)
+deploy/   files for a small production server
 docs/     specs, requirements, architecture, test plan
 ```
 
@@ -68,7 +69,7 @@ npm run coverage          # server coverage (thresholds: 70% statements, 60% bra
 npm run build                          # builds client/dist
 NODE_ENV=production npm start          # Express serves the API and the built SPA
 ```
-Production needs a `SESSION_SECRET` of at least 32 characters.
+Production needs a `SESSION_SECRET` of at least 32 characters. To put it on a server, see [docs/deployment.md](docs/deployment.md).
 
 ## Database helpers
 ```bash

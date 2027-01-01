@@ -1,0 +1,91 @@
+# Production on a small server (1 CPU, 1 GB). See docs/deployment.md.
+# The settings come from `.env` next to this file; deploy.sh creates it.
+#
+# The app shares a network with the nginx container of the other site. Service names are
+# host names there, so they must not be common ones like `app` or `db`.
+name: tickets
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 5m, max-file: "3" }
+
+services:
+  tickets-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # No published port: only the containers below can reach it.
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?}
+    command: >-
+      postgres
+      -c shared_buffers=64MB
+      -c effective_cache_size=256MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=32MB
+      -c max_connections=20
+      -c max_parallel_workers_per_gather=0
+      -c max_wal_size=256MB
+      -c jit=off
+    mem_limit: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, when the volume is created.
+      - ./initdb.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      # Over TCP: while the scripts above run, the server only listens on its socket.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
+    logging: *logging
+
+  # Runs before the app on every start. Only this step may change tables.
+  migrate:
+    image: f1webbers-tickets
+    pull_policy: never
+    command: ["node", "server/src/db/cli.js", "up"]
+    environment:
+      DATABASE_OWNER_URL: postgres://app_owner:${OWNER_DB_PASSWORD:?}@tickets-db:5432/tickets
+    depends_on:
+      tickets-db: { condition: service_healthy }
+    mem_limit: 256m
+    logging: *logging
+
+  tickets:
+    image: f1webbers-tickets
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgres://app_runtime:${RUNTIME_DB_PASSWORD:?}@tickets-db:5432/tickets
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      DB_POOL_MAX: 5
+      SWEEP_INTERVAL_SECONDS: 30
+      TRUST_PROXY: 1
+      NODE_OPTIONS: --max-old-space-size=128
+    # No published port: nginx reaches it as http://tickets:3000 and adds HTTPS.
+    networks: [default, web]
+    depends_on:
+      tickets-db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+    logging: *logging
+
+networks:
+  web:
+    external: true
+    name: ${WEB_NETWORK:?}
+
+volumes:
+  pgdata:

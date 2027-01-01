@@ -282,6 +282,7 @@ Config is parsed and validated once at startup; the app refuses to start on inva
 
 - Dev: `docker compose up -d` (PostgreSQL) → `npm ci` → migrate → seed → run server and Vite dev server (proxy `/api` to the server).
 - Production-mode: `vite build`, Express serves `client/dist`, `NODE_ENV=production`, same-origin cookies with `Secure`.
+- On a server: two containers behind a web server that adds HTTPS, see [deployment.md](deployment.md).
 - Migrations: Sequelize migrations (plain SQL where needed for partial indexes, generated columns and role grants). Migrations and seed data are excluded from coverage with justification.
 - Code documentation: **JSDoc** comments on services, domain functions, middleware and shared schemas (parameters, return values, thrown error codes, invariants touched). No TypeScript, so TypeDoc/TSDoc are not used; if an API reference is wanted, generate it from JSDoc with the `jsdoc` CLI as a dev tool. The HTTP API itself is documented in the endpoint table (section 5), and can later be exported from the Zod schemas as OpenAPI if time allows.
 - Seed: `npm run db:seed` creates a demo account per role and five events from the templates, through the services. The load test has its own data (`load/seed.js`). *To build:* the ~200 demo reservations.
